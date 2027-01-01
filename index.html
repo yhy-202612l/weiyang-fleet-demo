@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>未央舰队 Demo</title>
+<meta name="weiyang-build" content="20270101-104556-04f05b74"><!-- weiyang-build:20270101-104556-04f05b74 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -53,7 +54,10 @@
   --panel:var(--ui-bg-1); --panel2:var(--ui-bg-2); --dark:#0b1119;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
+html{scroll-behavior:smooth;
+  /* 根容器跟随移动浏览器地址栏伸缩：dvh 为动态视口高，
+     不支持 dvh 的旧浏览器用 vh 回退（后声明覆盖前声明） */
+  min-height:100vh;min-height:100dvh}
 body{
   margin:0;color:var(--ui-text);font-family:var(--font-ui);font-weight:500;
   background:
@@ -65,12 +69,14 @@ body{
   background-size:100% 100%,100% 100%,36px 36px,36px 36px,100% 100%;
   background-attachment:fixed;
   padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  min-height:100vh;min-height:100dvh;
 }
 button,input,select{font:inherit}
 button{min-height:40px;cursor:pointer;color:inherit;background:none;border:none}
 button:focus-visible,input:focus-visible{outline:1px solid var(--ui-accent-line);outline-offset:2px}
 .num{font-family:"Rajdhani","Noto Sans SC",sans-serif;font-weight:700;letter-spacing:.02em;font-variant-numeric:tabular-nums}
-.wrap{max-width:1280px;margin:0 auto;padding:14px 16px 56px}
+.wrap{max-width:1280px;margin:0 auto;padding:14px 16px 56px;
+  min-height:100vh;min-height:100dvh}
 
 /* ---------- 图标（assets-v1 misc UI 原图优先，无对应原图的保留 SVG sprite） ---------- */
 .icon{width:1.15em;height:1.15em;flex:none;vertical-align:-.22em;
@@ -288,6 +294,13 @@ img.icon-comp{transform:scale(1.32)}
 .stat .bar i{display:block;height:100%;background:linear-gradient(90deg,#8fa5ba,var(--ui-hp));transition:width .25s ease-out}
 .stat.warn .bar i{background:var(--ui-bg-3)}
 .stat.warn .s-top b{color:var(--ui-text-3)}
+.stat .bar{position:relative}
+.stat .bar .std-line{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:#2f7bff;box-shadow:0 0 0 1px rgba(255,255,255,.55),0 0 6px rgba(47,123,255,.85);z-index:1}
+.stat .s-dev{font-size:11px;font-weight:700;margin-left:6px;color:var(--ui-text-3);vertical-align:1px}
+.stat .s-dev.up{color:#7cc4ff}
+.stat .s-dev.down{color:#ffb59d}
+.stat-legend{font-size:12px;color:var(--ui-text-3);margin:-4px 0 12px;display:flex;gap:7px;align-items:center;line-height:1.5}
+.stat-legend .std-swatch{flex:none;display:inline-block;width:3px;height:12px;background:#2f7bff;box-shadow:0 0 0 1px rgba(255,255,255,.55)}
 .cost-row{
   display:flex;gap:10px;align-items:center;background:var(--ui-bg-0);border:1px solid var(--ui-line-soft);
   box-shadow:inset 3px 0 0 var(--ui-accent);
@@ -1080,14 +1093,14 @@ body{overflow-x:clip}
   .panel-body{padding:10px}
   /* 船厂：舰体 / 预览 / 模块三栏，栏内滚动不撑高整页 */
   .yard-grid{grid-template-columns:182px minmax(0,1fr) 266px;gap:8px}
-  .yard-grid>*{min-width:0;max-height:calc(100dvh - 108px);overflow-y:auto;overscroll-behavior:contain}
+  .yard-grid>*{min-width:0;max-height:calc(100vh - 108px);max-height:calc(100dvh - 108px);overflow-y:auto;overscroll-behavior:contain}
   .yard-grid .col-modules{grid-column:auto}
   .hull-list{display:flex;flex-direction:column;gap:6px}
   .hull-card{padding:8px 9px}
   .hull-card .h-name{font-size:14px}
   .hull-card .h-desc{display:none}
   .hull-card .h-meta{font-size:11px;margin-top:3px}
-  #preview3d{aspect-ratio:auto;height:min(320px,54dvh)}
+  #preview3d{aspect-ratio:auto;height:min(320px,54vh);height:min(320px,54dvh)}
   .p3d-views button{min-height:32px;padding:0 9px;font-size:12px}
   .preview-bar{padding:8px 10px;gap:7px}
   .preset-row{margin-top:8px}
@@ -1103,7 +1116,7 @@ body{overflow-x:clip}
   /* 星图：双栏，地图吃满高度 */
   .map-grid{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:8px}
   .map-grid>*{min-width:0}
-  .star-map{height:calc(100dvh - 158px);min-height:216px}
+  .star-map{height:calc(100vh - 158px);height:calc(100dvh - 158px);min-height:216px}
   .node{min-width:64px;padding:4px}
   .node .orb{width:28px;height:28px;font-size:13px}
   .node .n-name{font-size:12px}
@@ -1114,7 +1127,7 @@ body{overflow-x:clip}
   .battle-controls label{min-height:36px;font-size:12.5px}
   .view-btns button{min-height:36px;padding:0 10px}
   .ctl-btn{min-height:36px;padding:0 10px}
-  #battle3d{aspect-ratio:auto;height:calc(100dvh - 176px);min-height:228px}
+  #battle3d{aspect-ratio:auto;height:calc(100vh - 176px);height:calc(100dvh - 176px);min-height:228px}
   .battle-log{height:62px;padding:7px 12px}
   .ship-ctl{left:8px;right:auto;bottom:8px;max-width:min(450px,58%);padding:8px 10px;font-size:12px}
   .ship-ctl .sc-hint{display:none}
@@ -1131,11 +1144,13 @@ body{overflow-x:clip}
    操控态（helm-on）：第三人称跟随相机，左摇杆+换挡、右武器+自动锁定，
    日志与单舰面板让位给操控层。 */
 #battlePanel:fullscreen,#battlePanel.battle-immersive{
-  display:flex;flex-direction:column;height:100%;background:#050a12;margin:0;
+  display:flex;flex-direction:column;background:#050a12;margin:0;
+  /* 游戏区吃满动态视口：地址栏伸缩时 dvh 跟随，vh 作旧浏览器回退 */
+  height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;
   /* 全屏去 clip-path/边框：整屏 clip 会让移动 GPU 每帧多走一遍离屏合成，
      是手机全屏卡死的主因之一；压在 WebGL 上的毛玻璃同理关掉改实底。 */
   clip-path:none;border:none}
-#battlePanel.battle-immersive{position:fixed;inset:0;z-index:80;height:100dvh}
+#battlePanel.battle-immersive{position:fixed;inset:0;z-index:80;height:100vh;height:100dvh}
 #battlePanel:fullscreen .ship-ctl,#battlePanel.battle-immersive .ship-ctl,
 #battlePanel:fullscreen .helm-panel,#battlePanel.battle-immersive .helm-panel{
   -webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(7,13,22,.94)}
@@ -1150,6 +1165,19 @@ body.battle-immersive-on{overflow:hidden}
 #battlePanel:fullscreen .battle-log,#battlePanel.battle-immersive .battle-log{
   flex:none;height:54px;padding:6px 14px;font-size:12.5px}
 #battlePanel.helm-on .battle-log{display:none}
+/* 全屏请求失败/超时、且沉浸式类也未生效时（如请求进行中连点被防抖挡下），
+   操控布局不依赖 :fullscreen/.battle-immersive 状态类才成立：
+   横竖屏各自按动态视口高给游戏区定高，摇杆/武器层照常可用。 */
+@media (pointer:coarse) and (orientation:portrait) and (max-width:1024px){
+  #battlePanel.helm-on:not(:fullscreen):not(.battle-immersive) #battle3d{
+    aspect-ratio:auto;min-height:300px;
+    height:calc(100vh - 168px);height:calc(100dvh - 168px)}
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:560px){
+  #battlePanel.helm-on:not(:fullscreen):not(.battle-immersive) #battle3d{
+    aspect-ratio:auto;min-height:240px;
+    height:calc(100vh - 92px);height:calc(100dvh - 92px)}
+}
 #battlePanel.helm-on .ship-ctl{display:none!important}
 #battlePanel.helm-on .battle-hud3d{padding:0 210px}
 .ctl-btn.helm-entry{border-color:var(--ui-cyan-line);color:var(--ui-cyan-hi)}
@@ -1198,7 +1226,14 @@ body.battle-immersive-on{overflow:hidden}
   display:flex;align-items:flex-end;gap:12px;pointer-events:none}
 .joy{position:relative;width:132px;height:132px;border-radius:50%;pointer-events:auto;margin-bottom:20px;
   background:radial-gradient(circle at 50% 42%,rgba(87,200,242,.14),rgba(7,13,22,.72) 68%);
-  border:1.5px solid var(--ui-cyan-line);touch-action:none;cursor:grab;flex:none}
+  border:1.5px solid var(--ui-cyan-line);touch-action:none;cursor:grab;flex:none;
+  /* 浮动底座：越界拖动时 JS 以 transform 平移底座（见 joyFromEvent），
+     transform 不触发重排；松手带过渡滑回原位 */
+  will-change:transform;-webkit-user-select:none;user-select:none;
+  -webkit-tap-highlight-color:transparent}
+.joy.joy-active{cursor:grabbing;z-index:3;border-color:var(--ui-cyan);
+  box-shadow:0 8px 26px rgba(0,0,0,.5)}
+.helm-ui button:not(.wbtn){touch-action:manipulation}
 .joy::before,.joy::after{content:"";position:absolute;background:rgba(87,200,242,.28)}
 .joy::before{left:50%;top:9%;width:1.5px;height:82%}
 .joy::after{top:50%;left:9%;height:1.5px;width:82%}
@@ -1293,8 +1328,8 @@ body.battle-immersive-on{overflow:hidden}
       <button class="orient-btn" id="orientBtn" type="button" aria-label="切换到横屏"><svg class="icon" aria-hidden="true"><use href="#icon-rotate"/></svg><span id="orientLabel">横屏</span></button>
     </div>
     <nav class="tabs" role="tablist">
-      <button class="tab active" data-view="yard" role="tab"><img class="icon icon-png" src="assets/models/asset1.png" alt="" aria-hidden="true">船厂设计 <small>SHIPYARD</small></button>
-      <button class="tab" data-view="fleet" role="tab"><img class="icon icon-png icon-comp" src="assets/models/asset2.png" alt="" aria-hidden="true">舰队编队 <small>FLEET</small><span class="badge" id="fleetBadge">0/420</span></button>
+      <button class="tab active" data-view="yard" role="tab"><img class="icon icon-png" src="assets/ui/icon_engineering_ability.png" alt="" aria-hidden="true">船厂设计 <small>SHIPYARD</small></button>
+      <button class="tab" data-view="fleet" role="tab"><img class="icon icon-png icon-comp" src="assets/ui/icon_formation_number_1.png" alt="" aria-hidden="true">舰队编队 <small>FLEET</small><span class="badge" id="fleetBadge">0/420</span></button>
       <button class="tab" data-view="map" role="tab"><svg class="icon" aria-hidden="true"><use href="#icon-nav-starmap"/></svg>星图作战 <small>OPERATIONS</small></button>
     </nav>
   </header>
@@ -1341,29 +1376,30 @@ body.battle-immersive-on{overflow:hidden}
         <div class="preset-row">
           <span>快速配装：</span>
           <button class="icon-btn" data-preset="balanced"><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg>均衡型</button>
-          <button class="icon-btn" data-preset="firepower"><img class="icon icon-png" src="assets/models/asset3.png" alt="" aria-hidden="true">火力型</button>
-          <button class="icon-btn" data-preset="support"><img class="icon icon-png" src="assets/models/asset4.png" alt="" aria-hidden="true">支援型</button>
+          <button class="icon-btn" data-preset="firepower"><img class="icon icon-png" src="assets/ui/icon_firepower_antiship.png" alt="" aria-hidden="true">火力型</button>
+          <button class="icon-btn" data-preset="support"><img class="icon icon-png" src="assets/ui/icon_fleet_stat_increment.png" alt="" aria-hidden="true">支援型</button>
           <button class="icon-btn" data-preset="clear"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg>清空模块</button>
         </div>
         <details class="spec-note"><summary>模型与模块适配说明</summary><p class="hint">3D 预览使用自建舰模型（玩家未央 s 系 21 型（护航/护卫/驱逐/巡洋各 4 型、战巡 2 型、航母 3 型，含扩充新增 14 型）加 750 米自有未央工业舰，合计 22 型未央玩家舰，旧帝国 f 系 6 艘保留原风格；钝首筒端、宽肩/机库堡与大台阶剪影，两阵营一眼可分），按真实舰长比例呈现（护卫艇/鱼雷舰 80 米至航母 2000 米、战巡 1800 米、战列舰 2250 米），不做轴向拉长：拖动旋转、滚轮或双指缩放。附加模块按逐舰适配规格安放：武器落逐舰硬点（大舰成对肩部座、单件封顶），仓库为舷侧对称箱排逐箱贴合，机库启用舰体集成机库口（导引光点亮、不叠挂假机库），装甲逐舰专属成形并逐顶点贴合舰体表面（护卫艇首块颊甲、驱逐筒侧肋甲、航母错置机库带甲、航母 II 型后置机库堡甲、工业舰货舱框架甲等；台阶处断缝跟随分段、机库口留框、无悬浮不改剪影），护盾小舰核心骑发生器舱、大舰穹顶+辐射鳍阵（敌方六角截锥），维修龙门吊跨甲板；工业舰货舱/机库/主炮/龙门均为舰体集成件，模块只驱动启用与辉光、不叠双挂件。引擎尾焰逐舰对准集成喷口亮盘的真实位置/数量/口径（焰根贴各喷口后平面、椭圆盘椭圆焰芯，Mk.I 主盘/Mk.II 点火上辅盘/Mk.III 全辅盘，焰长随舰级与档位缩放），玩家冷蓝、敌方暖橙；护盾壳按各舰纵向剖面放样贴合剪影（宽肩/细颈/机库堡随形、包住满配模块、尾部留喷口孔径），菲涅尔边缘+命中涟漪落受击面+发生器辉光，档位越高壳越厚越亮，玩家青蓝、敌方暗红橙。</p></details>
       </div>
 
       <div class="panel col-modules">
-        <div class="panel-head"><img class="icon icon-png" src="assets/models/asset5.png" alt="" aria-hidden="true"><h2>装配模块</h2><span class="code">MODULES</span><span class="right" id="editorMode">新建设计</span></div>
+        <div class="panel-head"><img class="icon icon-png" src="assets/ui/icon_strategy.png" alt="" aria-hidden="true"><h2>装配模块</h2><span class="code">MODULES</span><span class="right" id="editorMode">新建设计</span></div>
         <div class="panel-body">
           <div class="capacity">
-            <div class="cap"><div class="cap-top"><span><img class="icon icon-png" src="assets/models/asset6.png" alt="" aria-hidden="true">模块槽位</span><b class="num" id="slotText"></b></div><div class="pips" id="slotPips"></div></div>
+            <div class="cap"><div class="cap-top"><span><img class="icon icon-png" src="assets/ui/icon_strategy.png" alt="" aria-hidden="true">模块槽位</span><b class="num" id="slotText"></b></div><div class="pips" id="slotPips"></div></div>
             <div class="cap"><div class="cap-top"><span><svg class="icon" aria-hidden="true"><use href="#icon-stat-power"/></svg>能源占用</span><b class="num" id="energyText"></b></div><div class="pips energy" id="energyPips"></div></div>
           </div>
           <div class="module-list" id="moduleList"></div>
           <div class="stat-grid" id="statGrid"></div>
+          <p class="stat-legend"><span class="std-swatch"></span><span id="statLegend">蓝线 = 该舰级标准设计数值，±% 为当前设计相对标准的偏离</span></p>
           <div class="cost-row">
-            <div class="power"><img class="icon icon-png" src="assets/models/asset7.png" alt="" aria-hidden="true">战力评分<b class="num" id="powerScore">0</b></div>
+            <div class="power"><img class="icon icon-png" src="assets/ui/icon_firepower_antiship.png" alt="" aria-hidden="true">战力评分<b class="num" id="powerScore">0</b></div>
             <div class="costs" id="costText"></div>
           </div>
           <div class="btn-row">
-            <button class="btn ghost" id="saveDesign"><img class="icon icon-png" src="assets/models/asset8.png" alt="" aria-hidden="true">保存设计</button>
-            <button class="btn" id="saveAndBuild"><img class="icon icon-png" src="assets/models/asset9.png" alt="" aria-hidden="true">保存并建造</button>
+            <button class="btn ghost" id="saveDesign"><img class="icon icon-png" src="assets/ui/btn_blueprint_changepage_sel.png" alt="" aria-hidden="true">保存设计</button>
+            <button class="btn" id="saveAndBuild"><img class="icon icon-png" src="assets/ui/icon_fleet_stat_build.png" alt="" aria-hidden="true">保存并建造</button>
           </div>
           <p class="hint" id="buildHint"></p>
         </div>
@@ -1371,7 +1407,7 @@ body.battle-immersive-on{overflow:hidden}
     </div>
 
     <div class="panel" style="margin-top:14px">
-      <div class="panel-head"><img class="icon icon-png" src="assets/models/asset10.png" alt="" aria-hidden="true"><h2>我的设计库</h2><span class="code">BLUEPRINTS</span><span class="right" id="designCount"></span></div>
+      <div class="panel-head"><img class="icon icon-png" src="assets/ui/btn_blueprint_changepage_sel.png" alt="" aria-hidden="true"><h2>我的设计库</h2><span class="code">BLUEPRINTS</span><span class="right" id="designCount"></span></div>
       <div class="panel-body"><div class="design-grid" id="designGrid"></div></div>
     </div>
   </section>
@@ -1381,8 +1417,8 @@ body.battle-immersive-on{overflow:hidden}
     <div class="fleet-summary" id="fleetSummary"></div>
     <div class="fleet-grid">
       <div class="panel">
-        <div class="panel-head"><img class="icon icon-png" src="assets/models/asset11.png" alt="" aria-hidden="true"><h2>出击编队</h2><span class="code">FORMATION · 指挥值上限 420</span>
-          <span class="right"><button class="btn ghost small" id="repairAll"><img class="icon icon-png" src="assets/models/asset12.png" alt="" aria-hidden="true">全队维修</button></span></div>
+        <div class="panel-head"><img class="icon icon-png" src="assets/ui/icon_command_point_1.png" alt="" aria-hidden="true"><h2>出击编队</h2><span class="code">FORMATION · 指挥值上限 420</span>
+          <span class="right"><button class="btn ghost small" id="repairAll"><img class="icon icon-png" src="assets/ui/icon_fleet_stat_increment.png" alt="" aria-hidden="true">全队维修</button></span></div>
         <div class="panel-body">
           <div class="formation-head">
             <div class="fh-back"><svg class="icon" aria-hidden="true"><use href="#icon-row-back"/></svg>后排<small>远程 / 航母 / 工业 · 承伤权重 10</small></div>
@@ -1426,7 +1462,7 @@ body.battle-immersive-on{overflow:hidden}
         <span class="view-btns" role="group" aria-label="战斗视角"><button data-bview="persp" class="on">透视</button><button data-bview="top">俯视</button><button data-bview="side">侧视</button></span>
         <label><input type="checkbox" id="showRange" checked> 显示射程</label>
         <button class="ctl-btn" id="pauseBtn"><svg class="icon" aria-hidden="true"><use href="#icon-pause"/></svg>暂停</button>
-        <button class="ctl-btn" id="speedBtn"><img class="icon icon-png" src="assets/models/asset13.png" alt="" aria-hidden="true">速度 ×1</button>
+        <button class="ctl-btn" id="speedBtn"><img class="icon icon-png" src="assets/ui/img_arrows_go.png" alt="" aria-hidden="true">速度 ×1</button>
         <button class="ctl-btn fs-entry" id="battleFsBtn" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-expand"/></svg><span id="battleFsLabel">一键全屏</span></button>
         <button class="ctl-btn helm-entry" id="helmBtn" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-helm"/></svg>第三人称操控</button>
         <button class="ctl-btn" id="retreatBtn"><svg class="icon" aria-hidden="true"><use href="#icon-retreat"/></svg>撤退</button>
@@ -1476,10 +1512,10 @@ body.battle-immersive-on{overflow:hidden}
               </div>
               <div class="helm-weapons">
                 <button type="button" class="wbtn" data-weapon="drone" aria-label="无人机开火">
-                  <span class="w-key">3</span><img class="icon icon-png" src="assets/models/asset14.png" alt="" aria-hidden="true">
+                  <span class="w-key">3</span><img class="icon icon-png" src="assets/ui/icon_ship_type_fighter_l.png" alt="" aria-hidden="true">
                   <span class="w-name">无人机</span><span class="w-cd">就绪</span></button>
                 <button type="button" class="wbtn" data-weapon="missile" aria-label="导弹开火">
-                  <span class="w-key">2</span><img class="icon icon-png" src="assets/models/asset15.png" alt="" aria-hidden="true">
+                  <span class="w-key">2</span><img class="icon icon-png" src="assets/ui/icon_firepower_siege.png" alt="" aria-hidden="true">
                   <span class="w-name">导弹</span><span class="w-cd">就绪</span></button>
                 <button type="button" class="wbtn main" data-weapon="gun" aria-label="主炮开火">
                   <span class="w-key">1</span><svg class="icon" aria-hidden="true"><use href="#icon-mod-gun"/></svg>
@@ -1499,7 +1535,7 @@ body.battle-immersive-on{overflow:hidden}
       <div class="help-body">
         <b>1 · 设计：</b>在船厂选舰体、装模块，属性与造价实时计算；槽位与能源是硬约束，引擎和装甲会改变航速。<br>
         <b>2 · 建造编队：</b>保存设计后建造舰船，编入前/中/后三排（每排不限数量，舰队总指挥值上限 420，单舰指挥值：护卫 3–5、驱逐 6–12、巡洋 16–20、战巡 28–35、航母 40–55、战列舰 55，随模块配置在区间内浮动），拖拽调整排位：前排承伤权重 60、中排 30、后排 10，射程决定能打到敌方哪几排。工业舰的货舱能提高战后回收，维修站自动奶队友。<br>
-        <b>3 · 作战：</b>测试版 6 个节点全部开放（含终局战列舰 Boss）。全舰耐久与护盾已全面上调（双方等比、维修量同步），交火更持久、齐射轮次更多。战场尺度已放大：场地与射程 ×10（双方舰首间距 9 千米，主炮射程 9.5–15.2 千米，面板以 km 显示）、舰船间距 ×2，舰船不再闲置晃动，极速/加速度/转向全面加强；滚轮或双指可从全场视角拉近单舰。无人机环绕半径与机体尺寸按母舰舰长适配、出击半径约主炮射程 1.5 倍；维修站只支援半径内友军（5.1 km 起、每级 +0.9 km，选中维修舰可见绿色支援圈），维修无人机沿光束往返。舰船可三维机动变换高度（±3.2 km）：敌舰会自动变换高度层，选中己舰可用面板「爬升/下降/回基准层」调高，舰首俯仰随之变化。关卡敌方指挥值逐关递增（6→24→60→150→300→420），终局为满编舰队。战斗中可操控单舰：点击己方舰船选中，拖动其虚影设定移动轨迹点（Shift 拖动追加航迹点），舰船沿轨迹机动、姿态喷口（RCS）随转向与加减速喷气；选中后点敌舰改锁定目标，面板可下达开火/停火/集火齐射。顶部可切换透视/俯视/侧视三视图，拖动空白处旋转镜头、滚轮缩放，护盾先于舰体承伤。<br>
+        <b>3 · 作战：</b>测试版 6 个节点全部开放（含终局战列舰 Boss）。全舰耐久与护盾已全面上调（双方等比、维修量同步），交火更持久、齐射轮次更多。战场尺度已放大：场地与射程 ×10（双方舰首间距 9 千米，主炮射程 9.5–15.2 千米，面板以 km 显示）、舰船间距 ×2，舰船不再闲置晃动，极速/加速度/转向全面加强；滚轮或双指可从全场视角拉近单舰。无人机环绕半径与机体尺寸按母舰舰长适配、出击半径约主炮射程 1.5 倍；维修站只支援半径内友军（5.1 km 起、每级 +0.9 km，选中维修舰可见绿色支援圈），维修无人机沿光束往返。舰船可三维机动变换高度（±3.2 km）：敌舰会自动变换高度层，选中己舰可用面板「爬升/下降/回基准层」调高，舰首俯仰随之变化。高度差有战术代价：与目标高差≤600m无惩罚，超出后主炮有效伤害每100m约−0.6%（高差项封顶−18%），炮线被中间舰（友/敌）挡住且其高度接近炮线时再减伤（遮挡封顶−15%，总修正不低于−25%）；导弹/无人机修正×0.4/×0.2。选中舰面板与第三人称锁定栏实时显示双方高差与当前修正，贴近目标高度层可消除高差惩罚。关卡敌方指挥值逐关递增（6→24→60→150→300→420），终局为满编舰队。战斗中可操控单舰：点击己方舰船选中，拖动其虚影设定移动轨迹点（Shift 拖动追加航迹点），舰船沿轨迹机动、姿态喷口（RCS）随转向与加减速喷气；选中后点敌舰改锁定目标，面板可下达开火/停火/集火齐射。顶部可切换透视/俯视/侧视三视图，拖动空白处旋转镜头、滚轮缩放，护盾先于舰体承伤。<br>
         <b>4 · 全屏第三人称操控：</b>战斗顶栏「一键全屏」放大战斗画面并尝试锁定横屏（不支持全屏的浏览器自动切换沉浸式铺满）；「第三人称操控」直接接管选中舰（未选中则接管第一艘），相机跟随舰尾上方、拖画面可环绕微调。左侧虚拟摇杆左右转向、上下俯仰（上推抬首爬升、下拉压首俯冲，舰首指向与高度同步改变，键盘 R/C 同效，Shift 微调油门），换挡分倒车/停船/低速/巡航/全速；右侧主炮/导弹/无人机各自开火并显示冷却（可按住连发），自动锁定按最近与威胁选目标并保持，点敌舰或「切换锁定」可手动改锁。键盘 WASD 换挡转向、1/2/3 武器、F 自动锁定、Q 切换锁定、Esc 退出操控回舰队视角；操控中武器改为手动开火，RCS 随转向与加减速喷气。<br>
         <b>5 · 测试版：</b>全部舰船与模块解锁，建造、改装、维修免扣费即时完成（造价仍显示）；胜利奖励照常结算。舰船损伤会保留，编队页一键免费全队维修。未央方舰型已扩充：护航/护卫/驱逐/巡洋各 4 型、战巡 2 型、航母 3 型（另工业舰），新增 14 型种子图纸已预置设计库，指挥值与同级同区间。<br>
         <b>6 · 横竖屏：</b>手机点顶栏「横屏 / 竖屏」可切换方向（支持的浏览器会全屏锁定，不支持时旋转设备即可）；横屏船厂三栏、战斗宽幅，竖屏单列堆叠，拖虚影等触控两种方向都能用。
@@ -1508,7 +1544,7 @@ body.battle-immersive-on{overflow:hidden}
   </section>
 </div>
 <div id="toast" role="status"></div>
-<script src="assets/models/asset16.js"></script>
+<script src="assets/models/asset16.js?v=20270101-104556-04f05b74"></script>
 <script>
 "use strict";
 /* ================= 测试模式 =================
@@ -2385,6 +2421,9 @@ async function toggleOrientation(){
       try{await withTimeout(document.exitFullscreen(),1500)}catch(e){}
     }
     toast("当前浏览器不支持锁定方向，请<b>旋转设备到"+targetName+"</b>，界面会自动适配");
+    /* 失败/超时不留状态类：横竖屏布局只靠方向媒体查询 + 100dvh 独立成立，
+       这里仅刷新方向按钮，旋转设备后 onViewportChange 会重新取景 */
+    updateOrientBtn();
   }
   orientBusy=false;
   setTimeout(updateOrientBtn,350);
@@ -2405,6 +2444,10 @@ async function toggleOrientation(){
   }
   window.addEventListener("resize",onViewportChange);
   window.addEventListener("orientationchange",onViewportChange);
+  /* 地址栏伸缩主要触发 visualViewport resize（window resize 未必跟上）：
+     CSS 的 100dvh 已跟随定高，这里同步方向按钮/IS_MOBILE 与取景 */
+  if(window.visualViewport)
+    window.visualViewport.addEventListener("resize",onViewportChange);
   if(window.screen&&screen.orientation&&screen.orientation.addEventListener)
     screen.orientation.addEventListener("change",onViewportChange);
   document.addEventListener("fullscreenchange",updateOrientBtn);
@@ -2518,6 +2561,52 @@ function pips(el,used,cap,cls){
   for(var i=0;i<cap;i++)html+='<i class="'+(i<used?"on":"")+'"></i>';
   el.innerHTML=html;
 }
+/* 性能条标准线：以同舰级各种子（标准）设计的属性均值作为该舰级
+   标准设计数值，蓝线标在每条性能条上，±% 为当前设计相对标准的
+   偏离。STANDARD_FITS 与初始化种子图纸配装保持一致；旧帝国 f 系
+   对照舰按同级未央舰级标准对照（战列舰以其自身种子为标准）。 */
+var STANDARD_FITS={
+  corvette:{gun:1,shield:1,engine:1},corvette2:{gun:1,shield:1,engine:1},
+  corvette3:{gun:2,missile:1},corvette4:{cargo:2,repair:1,engine:1},
+  frigate:{gun:2,shield:1,engine:1},frigate2:{gun:2,shield:1,engine:1},
+  frigate3:{hangar:1,gun:1,shield:1},frigate4:{gun:2,missile:1,shield:1,engine:1},
+  destroyer:{gun:2,missile:1,shield:1,engine:1,armor:1},
+  destroyer2:{missile:3,gun:1,shield:1,engine:1},
+  destroyer3:{gun:3,shield:1,engine:1,armor:1},
+  destroyer4:{hangar:2,gun:1,shield:1},
+  cruiser:{gun:3,missile:1,shield:1,engine:1,armor:2},
+  cruiser2:{gun:4,missile:2,shield:1,engine:1,armor:1},
+  cruiser3:{hangar:3,gun:1,shield:1,engine:1},
+  cruiser4:{repair:2,hangar:1,gun:2,shield:1,engine:1,cargo:1},
+  industrial:{cargo:3,repair:1,hangar:1,gun:1,engine:1,shield:1},
+  carrier:{hangar:3,shield:1,engine:1,gun:1,repair:1},
+  carrier2:{hangar:3,shield:1,engine:1,gun:1,repair:1},
+  carrier3:{hangar:3,shield:1,engine:1,gun:1,repair:1},
+  battlecruiser:{gun:3,missile:2,shield:2,engine:1,armor:2},
+  battlecruiser2:{gun:3,missile:3,shield:2,engine:1,armor:2},
+  e_battleship:{gun:3,missile:1,shield:2,armor:1,engine:1}};
+var HULL_CLASS={corvette:"护航艇级",corvette2:"护航艇级",corvette3:"护航艇级",corvette4:"护航艇级",e_torpedo:"护航艇级",
+  frigate:"护卫舰级",frigate2:"护卫舰级",frigate3:"护卫舰级",frigate4:"护卫舰级",e_frigate:"护卫舰级",
+  destroyer:"驱逐舰级",destroyer2:"驱逐舰级",destroyer3:"驱逐舰级",destroyer4:"驱逐舰级",e_destroyer:"驱逐舰级",
+  cruiser:"巡洋舰级",cruiser2:"巡洋舰级",cruiser3:"巡洋舰级",cruiser4:"巡洋舰级",e_cruiser:"巡洋舰级",
+  industrial:"工业舰级",carrier:"航母级",carrier2:"航母级",carrier3:"航母级",
+  battlecruiser:"战列巡洋舰级",battlecruiser2:"战列巡洋舰级",e_battlecruiser:"战列巡洋舰级",
+  e_battleship:"战列舰级"};
+function hullClassOf(id){return HULL_CLASS[id]||"舰级"}
+var classStdCache={};
+function classStandard(hullId){
+  var cls=hullClassOf(hullId);
+  if(classStdCache[cls])return classStdCache[cls];
+  var ids=Object.keys(STANDARD_FITS).filter(function(id){return hullClassOf(id)===cls});
+  var sum={},n=ids.length||1;
+  ids.forEach(function(id){
+    var st=calcStats(id,STANDARD_FITS[id]);
+    Object.keys(st).forEach(function(k){if(typeof st[k]==="number")sum[k]=(sum[k]||0)+st[k]});
+  });
+  Object.keys(sum).forEach(function(k){sum[k]/=n});
+  classStdCache[cls]=sum;
+  return sum;
+}
 function renderEditor(refreshHulls){
   if(refreshHulls!==false)renderHulls();
   var ed=state.editor, s=calcStats(ed.hull,ed.modules);
@@ -2530,14 +2619,30 @@ function renderEditor(refreshHulls){
   pips($("slotPips"),s.slots,s.slotCap);
   pips($("energyPips"),s.energy,s.energyCap);
   var rows=[
-    ["耐久",s.hp,1600,"stat-hp"],["护盾",s.shield,460,"stat-shield"],["火炮伤害",s.atk,110,"mod-gun"],["导弹伤害",s.matk,90,"mod-missile"],
-    ["射程",s.range,20000,"stat-range",(s.range/1000).toFixed(1)+" km"],["航速",s.speed,72,"stat-speed"],["无人机",s.drones,12,"ship-drone"],["货运",s.cargo,420,"mod-cargo"],
-    ["维修/4秒",s.repair,190,"mod-repair"],["支援半径",s.repairRange,8000,"mod-repair",s.repairRange?(s.repairRange/1000).toFixed(1)+" km":"—"],["综合 DPS",Math.round(s.dps),130,"stat-dps"],["指挥值",s.command,55,"res-command"]
+    ["耐久",s.hp,1600,"stat-hp",undefined,"hp"],["护盾",s.shield,460,"stat-shield",undefined,"shield"],["火炮伤害",s.atk,110,"mod-gun",undefined,"atk"],["导弹伤害",s.matk,90,"mod-missile",undefined,"matk"],
+    ["射程",s.range,20000,"stat-range",(s.range/1000).toFixed(1)+" km","range"],["航速",s.speed,72,"stat-speed",undefined,"speed"],["无人机",s.drones,12,"ship-drone",undefined,"drones"],["货运",s.cargo,420,"mod-cargo",undefined,"cargo"],
+    ["维修/4秒",s.repair,190,"mod-repair",undefined,"repair"],["支援半径",s.repairRange,8000,"mod-repair",s.repairRange?(s.repairRange/1000).toFixed(1)+" km":"—","repairRange"],["综合 DPS",Math.round(s.dps),130,"stat-dps",undefined,"dps"],["指挥值",s.command,55,"res-command",undefined,"command"]
   ];
+  var stdAll=classStandard(ed.hull);
+  var legendEl=$("statLegend");
+  if(legendEl)legendEl.textContent="蓝线 = "+hullClassOf(ed.hull)+"标准设计数值（同级标准设计均值），±% 为当前设计相对标准的偏离";
   $("statGrid").innerHTML=rows.map(function(r){
-    var pct=Math.min(100,Math.round(r[1]/r[2]*100));
-    return '<div class="stat'+(r[1]===0?" warn":"")+'"><div class="s-top"><span>'+icon(r[3])+r[0]+'</span><b class="num">'+(r[4]!==undefined?r[4]:r[1])+'</b></div>'+
-      '<div class="bar"><i style="width:'+pct+'%"></i></div></div>';
+    var std=stdAll[r[5]]||0;
+    /* 条长刻度取原上限/当前值/标准值三者最大，避免大舰标准线被
+       钳在条尾、与偏离百分比对不上；小舰刻度与原来一致。 */
+    var scale=Math.max(r[2],r[1],std);
+    var pct=scale?Math.min(100,Math.round(r[1]/scale*100)):0;
+    var stdPct=scale?Math.min(100,Math.max(0,std/scale*100)):0;
+    var dev,devCls="";
+    if(std>0){
+      var d=Math.round((r[1]-std)/std*100);
+      dev=(d>0?"+":"")+d+"%";devCls=d>0?" up":(d<0?" down":"");
+    }else dev=r[1]>0?"标准 0":"±0%";
+    var stdText=(r[5]==="range"||r[5]==="repairRange")?(std/1000).toFixed(1)+" km"
+      :(std%1?std.toFixed(1):String(Math.round(std)));
+    var curText=r[4]!==undefined?r[4]:r[1];
+    return '<div class="stat'+(r[1]===0?" warn":"")+'" title="'+r[0]+'：当前 '+curText+' · '+hullClassOf(ed.hull)+'标准 '+stdText+'（'+dev+'）"><div class="s-top"><span>'+icon(r[3])+r[0]+'</span><b class="num">'+curText+'<span class="s-dev'+devCls+'">'+dev+'</span></b></div>'+
+      '<div class="bar"><i style="width:'+pct+'%"></i><span class="std-line" style="left:'+stdPct.toFixed(1)+'%"></span></div></div>';
   }).join("");
   $("powerScore").textContent=s.power;
   var lackA=!TEST_MODE&&state.alloy<s.costA, lackC=!TEST_MODE&&state.crystal<s.costC;
@@ -3171,6 +3276,10 @@ function startBattle(nodeIdx){
   if(commandOver()){toast("指挥值 <b>"+fleetCommand()+"</b> 超过上限 "+FLEET_COMMAND_CAP+"，超限禁止出击");return}
   if(state.battle&&state.battle.running)return;
   if(helmActive())exitHelm("finish");
+  /* 出击前快照：战败结算选「原舰队直接重打」时据此恢复
+     （各舰完好度/排位、资源与节点进度回到出击前）。 */
+  var preSortie={alloy:state.alloy,crystal:state.crystal,cleared:state.cleared,
+    ships:state.fleet.map(function(sh){return {id:sh.id,hpFrac:sh.hpFrac,row:sh.row,seq:sh.seq}})};
   var node=NODES[nodeIdx];
   var units=[];
   ships.forEach(function(ship){
@@ -3211,7 +3320,7 @@ function startBattle(nodeIdx){
   state.battle={nodeIdx:nodeIdx,node:node,units:units,projectiles:[],particles:[],floaters:[],beams:[],
     time:0,running:true,paused:false,speed:1,finished:false,cargoBonus:cargoBonus,
     selected:null,viewMode:"persp",camHome:null,helm:null,
-    replay:nodeIdx<state.cleared,layoutExt:ext,
+    replay:nodeIdx<state.cleared,layoutExt:ext,preSortie:preSortie,
     arenaExt:{minX:ext.minX-ARENA_MARGIN,maxX:ext.maxX+ARENA_MARGIN,
               minZ:ext.minZ-ARENA_MARGIN,maxZ:ext.maxZ+ARENA_MARGIN},
     layoutDepth:{player:pLayout.depth,enemy:eLayout.depth},
@@ -3228,6 +3337,7 @@ function startBattle(nodeIdx){
   battleLog("舰队进入 <b>"+node.name+"</b> 交战空域，敌舰 "+node.enemies.length+" 艘。","warn");
   battleLog("双方按前/中/后排站位对峙：承伤权重 60/30/10，射程决定可达敌排，无人机不受排位限制。我方 "+ships.length+" 艘 · 指挥值 "+fleetCommand()+" / "+FLEET_COMMAND_CAP+"。战场约 "+((ext.maxX-ext.minX)/100).toFixed(1)+" × "+((ext.maxZ-ext.minZ)/100).toFixed(1)+" 千米（场地与射程 ×10、舰船间距 ×2），双方舰首间距 9 千米，排距按舰体尺寸动态求解防穿模（我方纵深约 "+(pLayout.depth/100).toFixed(1)+" 千米、敌方约 "+(eLayout.depth/100).toFixed(1)+" 千米）。滚轮/双指缩放可拉近单舰。");
   battleLog("<b>单舰操控：</b>点击己方舰船选中，拖动虚影设定移动轨迹（Shift 拖动追加航迹点）；选中后点敌舰改锁定目标；面板可开火/停火/集火。顶部切换透视/俯视/侧视，拖动空白处旋转镜头。全舰耐久与护盾已全面上调，交火更持久。","warn");
+  battleLog("<b>高度轴火控：</b>与目标高差 ≤600 米无惩罚，超出后主炮有效伤害每 100 米约 -0.6%（高差项封顶 -18%）；中间舰（友/敌）挡住炮线且高度接近炮线时再减伤（遮挡封顶 -15%，总修正不低于 -25%），导弹/无人机受影响较小。选中己舰或锁定目标即可在面板看双方高差与当前修正，贴近目标高度层可消除高差惩罚。","warn");
   battleLog("<b>全屏第三人称：</b>顶栏「一键全屏」放大战斗并尝试横屏；「第三人称操控」接管单舰——左摇杆转向/俯仰（上推爬升、下拉俯冲）、换挡（倒车/停船/低速/巡航/全速），右侧主炮/导弹/无人机手动开火，自动锁定可选最近/威胁目标，WASD 与触控均可，Esc 退出回舰队视角。","warn");
   ships.forEach(function(ship){
     var row=ship.row,tier=rangeTier(ship.modules,ship.stats);
@@ -3306,6 +3416,72 @@ function pickTarget(u,kind){
   for(var j=0;j<inRow.length;j++){iroll-=iw[j];if(iroll<=0)return inRow[j]}
   return inRow[inRow.length-1];
 }
+/* ================= 高度轴火控规则（高度差 + 炮线遮挡） =================
+   高度 alt 为世界单位（1 单位=10 米，范围 ±320 即 ±3.2 千米）。
+   规则（可读、不黑箱，选中/锁定面板实时显示同一公式的结果）：
+   - 高差免罚带：|攻击方高度-目标高度| ≤ 600 米时无惩罚（同层/小高差）；
+     超出部分主炮有效伤害每 100 米 -0.6 个百分点，高差项封顶 -18%。
+     例：高差 1200 米 -> -3.6%；2400 米 -> -10.8%；≥3600 米 -> -18%。
+     贴近目标高度层即可消除该惩罚，爬到远离目标的层要付火控代价。
+   - 炮线遮挡：中间舰（友舰/敌舰均算）水平投影落在攻击方->目标线段
+     7%~93% 处、横向距离小于其舰宽半径、且其高度接近该处炮线高度
+     （舰体半高内全额、向外 1.5 倍半高内线性衰减）时部分遮挡：
+     单舰最高 -12%（越贴炮线中心越重），多舰乘算、遮挡项封顶 -15%。
+   - 武器差异：主炮（shell）全额；导弹可绕射 ×0.4；无人机近距环绕 ×0.2。
+   - 总修正下限 -25%（factor≥0.75），不改指挥值/射程档/承伤权重，
+     只乘单发有效伤害（不额外加随机未命中，避免与既有闪避叠成黑箱）。 */
+var ALT_CTL_FREE_M=600;      /* 高差免罚带（米） */
+var ALT_CTL_PER_100M=0.006;  /* 超出免罚带后每 100 米的主炮惩罚 */
+var ALT_CTL_ALT_CAP=0.18;    /* 高差项封顶 */
+var ALT_CTL_OCC_CAP=0.15;    /* 遮挡项封顶 */
+var ALT_CTL_FLOOR=0.75;      /* 总修正下限（-25%） */
+function altitudeFireControl(source,target,kind){
+  var neutral={dAltM:0,altPen:0,occPen:0,factor:1,pct:0,blockerName:"",blockerCount:0};
+  if(!source||!target||source===target)return neutral;
+  var kf=kind==="missile"?0.4:(kind==="drone"?0.2:1);
+  var dAltM=((target.alt||0)-(source.alt||0))*10;
+  var excess=Math.max(0,Math.abs(dAltM)-ALT_CTL_FREE_M);
+  var altPen=Math.min(ALT_CTL_ALT_CAP,excess/100*ALT_CTL_PER_100M);
+  /* 炮线遮挡：在世界水平坐标（逻辑坐标/MAP_DIV）里做线段投影 */
+  var md=(typeof MAP_DIV==="number"&&MAP_DIV)?MAP_DIV:1.5;
+  var ax=source.x/md,az=source.y/md,bx=target.x/md,bz=target.y/md;
+  var dx=bx-ax,dz=bz-az,seg2=dx*dx+dz*dz;
+  var occProd=1,blockerName="",blockerCount=0,worst=0;
+  var b=state.battle;
+  if(seg2>0&&b&&b.units){
+    b.units.forEach(function(o){
+      if(!o.alive||o===source||o===target)return;
+      var ox=o.x/md,oz=o.y/md;
+      var t=((ox-ax)*dx+(oz-az)*dz)/seg2;
+      if(t<0.07||t>0.93)return; /* 只算真正位于两者之间的舰 */
+      var px=ax+dx*t,pz=az+dz*t;
+      var perp=Math.hypot(ox-px,oz-pz);
+      var dims=shipWorldDims(o.hull);
+      var radius=Math.max(11,dims.W*0.55); /* 世界单位，约舰宽半径（小舰给下限） */
+      if(perp>=radius)return;
+      var lineAlt=(source.alt||0)+((target.alt||0)-(source.alt||0))*t;
+      var halfH=Math.max(9,dims.L*0.16);   /* 舰体半高近似（世界单位） */
+      var altGap=Math.abs((o.alt||0)-lineAlt);
+      var altProx=Math.max(0,Math.min(1,1-Math.max(0,altGap-halfH)/(halfH*1.5)));
+      if(altProx<=0)return; /* 高度离炮线太远：炮弹从其上方/下方穿过，不遮挡 */
+      var pen=0.12*(0.35+0.65*(1-perp/radius))*altProx;
+      if(pen<=0.001)return;
+      occProd*=1-pen;blockerCount++;
+      if(pen>worst){worst=pen;blockerName=o.name}
+    });
+  }
+  var occPen=Math.min(ALT_CTL_OCC_CAP,1-occProd);
+  var factor=Math.max(ALT_CTL_FLOOR,(1-altPen*kf)*(1-occPen*kf));
+  return {dAltM:dAltM,altPen:altPen*kf,occPen:occPen*kf,factor:factor,
+    pct:Math.round((factor-1)*100),blockerName:blockerName,blockerCount:blockerCount};
+}
+function altPenText(v){return (Math.round(v*1000)/10).toString()}
+function altCtlText(ctl){
+  /* 面板用的一行拆解：总修正 = 高差项 × 遮挡项（乘算，遮挡时点名挡炮线的舰） */
+  return "主炮修正 <b>"+(ctl.pct>0?"+":"")+ctl.pct+"%</b>（高差项 -"+
+    altPenText(ctl.altPen)+"% × 遮挡项 -"+altPenText(ctl.occPen)+"%"+
+    (ctl.blockerName?"，"+esc(ctl.blockerName)+" 挡炮线":"")+"）";
+}
 function spawnParticles(x,y,n,color,speed,size){
   var b=state.battle;
   for(var i=0;i<n;i++){
@@ -3313,7 +3489,7 @@ function spawnParticles(x,y,n,color,speed,size){
     b.particles.push({x:x,y:y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,h:(Math.random()-0.5)*1.6,vh:(Math.random()-0.3)*3.2,life:0.5+Math.random()*0.7,max:1.2,color:color,size:size*(0.6+Math.random())});
   }
 }
-function dealDamage(target,dmg,source,kind){
+function dealDamage(target,dmg,source,kind,altCtl){
   var b=state.battle;
   if(!target.alive)return;
   /* 站位加成：前排闪避-5% / 后排闪避+5%，后排主炮命中-5%（导弹无人机不受） */
@@ -3324,6 +3500,9 @@ function dealDamage(target,dmg,source,kind){
       life:0.8,color:"#a9bfce"});
     return;
   }
+  /* 高度轴火控：开火瞬间快照（fireProjectile 传入），无快照时按当前高度现算 */
+  var ctl=altCtl||altitudeFireControl(source,target,kind);
+  if(ctl.factor<1)dmg*=ctl.factor;
   if(target.row===0)dmg*=0.95; /* 前排装甲减伤 +5% */
   if(target.row===0&&target.modules.cargo>0)dmg*=1.10; /* 货舱弱点 */
   if(source&&source.enemy&&kind==="missile"&&hullDef(target.hull).len>=800)dmg*=1.25; /* 旧帝国鱼雷打大舰 */
@@ -3358,6 +3537,20 @@ function dealDamage(target,dmg,source,kind){
   b.floaters.push({x:target.x+(Math.random()-0.5)*50,y:target.y-52,
     text:"-"+Math.round(dmg)+(crit?" 暴击":""),life:0.95,
     color:crit?"#ffd28a":(shieldHit>=dmg?"#7fd8ff":(target.side==="player"?"#ff9d94":"#ffb38f"))});
+  /* 高度修正提示（偶尔、不刷屏）：惩罚≥8% 且涉及我方时，飘字+日志说明原因，
+     全局节流 8 秒；敌方打我方同样提示，让玩家知道对方也在付高差代价。 */
+  if(ctl.pct<=-8&&source&&(source.side==="player"||target.side==="player")
+     &&b.time-(b.lastAltCtlLog||-99)>8){
+    b.lastAltCtlLog=b.time;
+    b.floaters.push({x:target.x,y:target.y-84,
+      text:"高度火控 "+ctl.pct+"%"+(ctl.blockerName?" · 遮挡":" · 高差 "+Math.abs(Math.round(ctl.dAltM))+"m"),
+      life:1.15,color:"#f5c86e"});
+    battleLog("<b>"+esc(source.name)+"</b> 打 <b>"+esc(target.name)+"</b>：高差 "+
+      Math.abs(Math.round(ctl.dAltM))+" 米"+
+      (ctl.blockerName?"，<b>"+esc(ctl.blockerName)+"</b> 挡炮线":"")+
+      "，火控修正 <b>"+ctl.pct+"%</b>（高差项 -"+altPenText(ctl.altPen)+
+      "% × 遮挡项 -"+altPenText(ctl.occPen)+"%）。贴近目标高度层、避开中间舰可消除。","warn");
+  }
   spawnParticles(target.x+(Math.random()-0.5)*60,target.y+(Math.random()-0.5)*26,
     kind==="missile"?14:6,shieldHit>=dmg?"#7fd8ff":"#ffb35c",kind==="missile"?430:310,2.6);
   if(target.hp<=0){
@@ -3387,13 +3580,91 @@ function fireProjectile(u,target,kind,dmg){
     sx=u.x+Math.cos(ta)*orbitR;sy=u.y+Math.sin(ta)*orbitR;
   }
   var dx=target.x-sx,dy=target.y-sy,d=Math.hypot(dx,dy)||1;
-  /* 弹速随 10 倍场地放大：炮弹约 0.5 秒跨场、导弹约 2 秒、无人机约 1.25 秒，
+  /* 弹速随 10 倍场地放大：炮弹约 0.5 秒跨场、导弹约 2 秒、无人机往返
+     加速（去程约 0.85 秒跨场、返航另有高速段，见 updateDroneProjectile），
      寿命按实际距离留足余量，不再半途消失。 */
   var speed=kind==="missile"?Math.max(650,Math.min(1900,d/2.0))
-    :(kind==="drone"?Math.max(1050,Math.min(3200,d/1.25)):Math.max(1600,Math.min(5600,d/0.5)));
+    :(kind==="drone"?Math.max(1400,Math.min(3800,d/0.85)):Math.max(1600,Math.min(5600,d/0.5)));
   b.projectiles.push({x:sx,y:sy,vx:dx/d*speed,vy:dy/d*speed,target:target,dmg:dmg,kind:kind,
     side:u.side,source:u,life:d/speed*1.8+1.5,maxSpeed:speed*1.15,accel:speed*1.4,trail:[],
-    alt0:u.alt||0,d0:d}); /* 弹道高度自出膛层渐变到目标层 */
+    alt0:u.alt||0,d0:d, /* 弹道高度自出膛层渐变到目标层 */
+    phase:kind==="drone"?"out":null, /* 无人机状态机：out 出击 / return 返航对接 */
+    dockSide:Math.random()<0.5?-1:1,altCur:u.alt||0,returnCruise:0,
+    altCtl:altitudeFireControl(u,target,kind)}); /* 开火瞬间高度/遮挡快照 */
+}
+/* 无人机返航：打击完成、目标被击毁或去程超时即召回，不再凭空消失。
+   期望速度 = 母舰速度（含转向时对接点的旋转分量）+ 接近分量：远段
+   高速巡航（场地 ×10 后往返加速），近段接近分量随距离衰减、减速
+   对接；母舰机动时无人机同步匹配其速度，不追尾、不绕圈。 */
+function droneDockPoint(p){
+  var u=p.source,L=shipLen3D(u.hull)*MAP_DIV;
+  var W=L*(HULL_WIDTH_FRAC[u.hull]||0.32);
+  var lx=-L*0.16,ly=(p.dockSide||1)*W*0.34; /* 舷侧机库对接点（母舰航向系） */
+  var c=Math.cos(u.heading),sn=Math.sin(u.heading);
+  var ox=lx*c-ly*sn,oy=lx*sn+ly*c,om=u.turnRate||0;
+  return {x:u.x+ox,y:u.y+oy,
+    vx:(u.vx||0)-om*oy,vy:(u.vy||0)+om*ox, /* 对接点速度=母舰平移+旋转 */
+    r:Math.max(34,L*0.17)}; /* 对接捕获半径随舰长 */
+}
+function startDroneReturn(p){
+  if(p.phase==="return")return;
+  p.phase="return";
+  var dock=droneDockPoint(p);
+  var dist=Math.hypot(dock.x-p.x,dock.y-p.y);
+  p.returnCruise=Math.max(1650,Math.min(4300,dist*2.5)); /* 返航高速段 */
+  p.life=Math.max(p.life,dist/Math.max(600,p.returnCruise*0.45)+2.5);
+  /* 召回瞬间卸掉大半相对母舰的速度，避免高速甩尾绕圈 */
+  var u=p.source;
+  p.vx=(u.vx||0)+(p.vx-(u.vx||0))*0.22;
+  p.vy=(u.vy||0)+(p.vy-(u.vy||0))*0.22;
+}
+function updateDroneProjectile(p,dt){
+  var u=p.source;
+  if(!u||!u.alive)return false; /* 母舰损失：无人机随之移除 */
+  if(p.phase!=="return"){
+    if(!p.target.alive||p.life<=0){
+      startDroneReturn(p); /* 目标已毁/超时：召回返航，不打空气 */
+    }else{
+      var px0=p.x,py0=p.y;
+      p.x+=p.vx*dt;p.y+=p.vy*dt;
+      var prog=p.d0?Math.max(0,Math.min(1,
+        1-Math.hypot(p.target.x-p.x,p.target.y-p.y)/p.d0)):1;
+      p.altCur=(p.alt0||0)+(((p.target.alt)||0)-(p.alt0||0))*prog
+        +Math.sin(prog*Math.PI)*18;
+      /* 线段-点命中判定（同其他弹道，防高速穿过目标） */
+      var sx2=p.x-px0,sy2=p.y-py0,seg2=sx2*sx2+sy2*sy2||1;
+      var tt=Math.max(0,Math.min(1,
+        ((p.target.x-px0)*sx2+(p.target.y-py0)*sy2)/seg2));
+      var hitD=Math.hypot(p.target.x-(px0+sx2*tt),p.target.y-(py0+sy2*tt));
+      if(hitD<30+hullDef(p.target.hull).len/20){
+        dealDamage(p.target,p.dmg,p.source,p.kind);
+        startDroneReturn(p); /* 打击完成即返航对接，而非消失 */
+        return true;
+      }
+      if(p.x<-12000||p.x>13280||p.y<-12000||p.y>12720)startDroneReturn(p);
+      return true;
+    }
+  }
+  /* 返航段 */
+  if(p.life<=0)return false; /* 兜底超时移除，防永续追赶 */
+  var dock=droneDockPoint(p);
+  var dx=dock.x-p.x,dy=dock.y-p.y,dist=Math.hypot(dx,dy);
+  if(dist<=dock.r)return false; /* 已对接回收 */
+  /* 接近分量：远段巡航封顶，中段随距离线性收，近段二次衰减到
+     对接半径处约百级相对速度，减速对接不撞舰 */
+  var approach=Math.min(p.returnCruise||2400,45+dist*3.2,55+dist*dist*0.014);
+  var desVx=dock.vx+dx/dist*approach,desVy=dock.vy+dy/dist*approach;
+  var ax=desVx-p.vx,ay=desVy-p.vy,am=Math.hypot(ax,ay),aMax=9500*dt;
+  if(am>aMax&&am>0){ax*=aMax/am;ay*=aMax/am} /* 转向/加减速加速度封顶 */
+  p.vx+=ax;p.vy+=ay;
+  var qx0=p.x,qy0=p.y;
+  p.x+=p.vx*dt;p.y+=p.vy*dt;
+  p.altCur+=(((u.alt)||0)-p.altCur)*Math.min(1,dt*3.2); /* 高度同步母舰层 */
+  /* 线段捕获：高速段单帧步长大，穿过对接半径即算对接，防越过后绕圈 */
+  var rx=p.x-qx0,ry=p.y-qy0,rseg=rx*rx+ry*ry||1;
+  var rt=Math.max(0,Math.min(1,((dock.x-qx0)*rx+(dock.y-qy0)*ry)/rseg));
+  if(Math.hypot(dock.x-(qx0+rx*rt),dock.y-(qy0+ry*rt))<=dock.r)return false;
+  return true;
 }
 function updateBattle(dt){
   var b=state.battle;
@@ -3520,6 +3791,7 @@ function updateBattle(dt){
   /* 弹道 */
   b.projectiles=b.projectiles.filter(function(p){
     p.life-=dt;
+    if(p.kind==="drone")return updateDroneProjectile(p,dt);
     if(p.life<=0)return false;
     if(p.kind==="missile"&&p.target.alive){
       var dx=p.target.x-p.x,dy=p.target.y-p.y,d=Math.hypot(dx,dy)||1;
@@ -3539,7 +3811,7 @@ function updateBattle(dt){
       var tt=Math.max(0,Math.min(1,((p.target.x-px0)*sx2+(p.target.y-py0)*sy2)/seg2));
       var hitD=Math.hypot(p.target.x-(px0+sx2*tt),p.target.y-(py0+sy2*tt));
       if(hitD<30+hullDef(p.target.hull).len/20){
-        dealDamage(p.target,p.dmg,p.source,p.kind);
+        dealDamage(p.target,p.dmg,p.source,p.kind,p.altCtl);
         return false;
       }
     }
@@ -3593,7 +3865,7 @@ function finishBattle(win,retreated){
     .map(function(u){return esc(u.name)+"（完好度 "+Math.round(u.shipRef.hpFrac*100)+"%）"});
   $("resultCard").innerHTML=
     '<p class="r-big '+(win?"win":"lose")+'">'+(win?"胜利":(retreated?"已撤退":"败北"))+'</p>'+
-    '<p>'+(win?"「"+node.name+"」已纳入公约航道。":(retreated?"保全舰队也是指挥官的职责。":"这套设计没能扛住——调整模块配比再试。"))+
+    '<p>'+(win?"「"+node.name+"」已纳入公约航道。":(retreated?"保全舰队也是指挥官的职责。":"这套设计没能扛住。可恢复出击前状态以原舰队直接重打，或退回船厂改装后再战——设计与资源保留，本节点保持选中。"))+
     (unlockMsg?"<br>"+unlockMsg:"")+
     (hurt.length?"<br>重创舰船："+hurt.join("、")+"，记得维修。":"")+
     (dmgTotal?"<br>我方实际承伤：前排 "+dmgPct[0]+"% · 中排 "+dmgPct[1]+"% · 后排 "+dmgPct[2]+"%"+(rowAdvice?"<br>"+rowAdvice:""):"")+'</p>'+
@@ -3601,17 +3873,38 @@ function finishBattle(win,retreated){
     '<div class="btn-row" style="margin-top:0">'+
     (win&&b.nodeIdx+1<NODES.length&&(TEST_MODE||b.nodeIdx+1===state.cleared)
       ?'<button class="btn" id="resultNext">进攻下一节点</button>':"")+
-    '<button class="btn '+(win?"ghost":"")+'" id="resultYard">'+(win?"回船厂改装":"回船厂重新设计")+'</button>'+
-    '<button class="btn ghost" id="resultClose">留在星图</button></div>';
+    (!win&&!retreated?'<button class="btn" id="resultRetry">原舰队直接重打</button>':"")+
+    '<button class="btn '+(win?"ghost":"")+'" id="resultYard">'+(win?"回船厂改装":(retreated?"回船厂重新设计":"退回船厂改装再战"))+'</button>'+
+    (win||retreated?'<button class="btn ghost" id="resultClose">留在星图</button>':"")+'</div>';
   $("resultOverlay").classList.add("show");
   var next=$("resultNext");
   if(next)next.addEventListener("click",function(){
     $("resultOverlay").classList.remove("show");renderAll();startBattle(Math.min(b.nodeIdx+1,NODES.length-1));
   });
-  $("resultYard").addEventListener("click",function(){
-    $("resultOverlay").classList.remove("show");renderAll();switchView("yard");
+  var retry=$("resultRetry");
+  if(retry)retry.addEventListener("click",function(){
+    /* 战败重打：恢复出击前状态（完好度/排位/资源/进度），
+       原舰队原编成重新出击本节点；设计库本就未动。 */
+    var snap=b.preSortie;
+    if(snap){
+      state.alloy=snap.alloy;state.crystal=snap.crystal;state.cleared=snap.cleared;
+      snap.ships.forEach(function(rec){
+        var sh=state.fleet.find(function(x){return x.id===rec.id});
+        if(sh){sh.hpFrac=rec.hpFrac;sh.row=rec.row;sh.seq=rec.seq}
+      });
+    }
+    state.selectedNode=b.nodeIdx;
+    $("resultOverlay").classList.remove("show");renderAll();startBattle(b.nodeIdx);
   });
-  $("resultClose").addEventListener("click",function(){
+  $("resultYard").addEventListener("click",function(){
+    /* 退回船厂改装再战：保留设计与资源（损伤照常保留，可维修），
+       本节点保持选中，改装后回星图即可重新出击同一节点。 */
+    if(!win&&!retreated)state.selectedNode=b.nodeIdx;
+    $("resultOverlay").classList.remove("show");renderAll();switchView("yard");
+    if(!win&&!retreated)toast("已退回船厂：设计与资源保留，改装/维修后回星图重新出击 <b>"+esc(node.name)+"</b>");
+  });
+  var closeBtn=$("resultClose");
+  if(closeBtn)closeBtn.addEventListener("click",function(){
     $("resultOverlay").classList.remove("show");renderAll();
   });
   renderAll();
@@ -3786,13 +4079,21 @@ function enterHelm(unit,opts){
   b.helm={active:true,unit:unit,
     gear:prev?prev.gear:3,autoLock:prev?prev.autoLock:true,
     manualLock:prev?prev.manualLock:false,
-    joy:{x:0,y:0},joyId:null,keys:{},hold:{gun:false,missile:false,drone:false},
+    joy:{x:0,y:0},joyId:null,joyBase:{x:0,y:0},keys:{},
+    hold:{gun:false,missile:false,drone:false},
+    /* 武器按 pointerId 分工：weaponIds 记录每种武器当前按住的触点，
+       kbHold 记录键盘按住，两路互不抢夺（见 syncWeaponHold） */
+    weaponIds:{gun:{},missile:{},drone:{}},
+    kbHold:{gun:false,missile:false,drone:false},
     camYawOff:0,camPitchOff:0,camDistMul:prev?prev.camDistMul:1,
     camPos:null,camLook:null,orbit:null,lastOrbitAt:0,
     lockT:0,fireMsg:"",fireMsgAt:-9,hudT:0};
   b.speed=1;
   $("speedBtn").innerHTML=icon("speed")+"速度 ×1";$("speedBtn").classList.remove("on");
   $("battlePanel").classList.add("helm-on");
+  var joyEl=$("helmJoy"); /* 换船接管时底座归位，不残留上一艘的浮动偏移 */
+  if(joyEl){joyEl.classList.remove("joy-active");
+    joyEl.style.transition="";joyEl.style.transform=""}
   $("helmUi").hidden=false;
   $("shipCtl").hidden=true;
   $("helmBtn").innerHTML=icon("helm")+"退出操控";
@@ -3854,7 +4155,13 @@ function exitHelm(reason){
     var u=b.helm.unit;
     if(u&&u.alive&&reason!=="finish"){u.anchorX=u.x;u.homeY=u.y;u.waypoints=[];u.altGoal=u.alt}
     b.helm.active=false;b.helm.hold={gun:false,missile:false,drone:false};
-    b.helm.keys={};b.helm.joy={x:0,y:0};b.helm.orbit=null;
+    b.helm.kbHold={gun:false,missile:false,drone:false};
+    b.helm.weaponIds={gun:{},missile:{},drone:{}};
+    b.helm.keys={};b.helm.joy={x:0,y:0};b.helm.joyId=null;
+    b.helm.joyBase={x:0,y:0};b.helm.orbit=null;
+    var joyEl=$("helmJoy");
+    if(joyEl){joyEl.classList.remove("joy-active");
+      joyEl.style.transition="";joyEl.style.transform=""}
     if(reason==="death")b.selected=null;
   }
   if(panel)panel.classList.remove("helm-on");
@@ -3972,7 +4279,11 @@ function updateHelmHud(dt,force){
   if(knob){
     var kx=Math.max(-1,Math.min(1,h.joy.x+(h.keys.d?0.85:0)-(h.keys.a?0.85:0)));
     var ky=Math.max(-1,Math.min(1,h.joy.y));
-    knob.style.transform="translate(-50%,-50%) translate("+(kx*34).toFixed(1)+"px,"+(ky*34).toFixed(1)+"px)";
+    /* 摇杆头行程随底座实际尺寸（132/112/96 三档）走，满偏时头不冲出底座 */
+    var joyEl=$("helmJoy");
+    var travel=joyEl&&joyEl.offsetWidth
+      ?Math.max(16,joyEl.offsetWidth/2-knob.offsetWidth/2-4):34;
+    knob.style.transform="translate(-50%,-50%) translate("+(kx*travel).toFixed(1)+"px,"+(ky*travel).toFixed(1)+"px)";
   }
   h.hudT-=dt;
   if(!force&&h.hudT>0)return;
@@ -3995,8 +4306,9 @@ function updateHelmHud(dt,force){
       ?'<span class="ok">主炮可达</span>'
       :'<span class="no">主炮打不到（射程档 '+u.tier+'）· 导弹/无人机可达</span>';
     var msg=(h.fireMsg&&b.time-h.fireMsgAt<3.2)?" · "+esc(h.fireMsg):"";
+    var hCtl=altitudeFireControl(u,lock,"shell");
     $("helmTargetSub").innerHTML="距离 "+distM+" m · 舰体 "+Math.round(lock.hp/lock.maxHp*100)+"% · "+
-      reachTxt+msg;
+      reachTxt+" · 高差 "+Math.abs(Math.round(hCtl.dAltM))+" m · "+altCtlText(hCtl)+msg;
     $("helmTargetHp").style.width=Math.max(0,lock.hp/lock.maxHp*100)+"%";
     $("helmTargetShield").style.width=(lock.maxShield>0?Math.max(0,lock.shield/lock.maxShield*100):0)+"%";
   }else{
@@ -4058,9 +4370,13 @@ async function ensureBattleFullscreen(){
         return "fullscreen";
       }
     }
+    /* 真全屏被拒/超时：沉浸式铺满动态视口（100dvh，见 CSS）；
+       即使此后真全屏迟到生效，两者叠加退出时一并处理（exitBattleFullscreen）。
+       横竖屏布局本身不依赖全屏状态，刷新方向按钮并在尺寸稳定后重新取景。 */
     panel.classList.add("battle-immersive");
     document.body.classList.add("battle-immersive-on");
-    updateBattleFsBtn();
+    updateBattleFsBtn();updateOrientBtn();
+    if(!helmActive())setTimeout(reframeBattleForOrientation,140);
     return "immersive";
   }finally{
     battleFsBusy=false;
@@ -4121,18 +4437,35 @@ async function toggleBattleFullscreen(){
   });
   var cycleBtn=$("helmCycleLock");
   if(cycleBtn)cycleBtn.addEventListener("click",cycleHelmLock);
+  /* 武器按住状态 = 任一触点按住该武器 或 键盘按住；按 pointerId 记账，
+     一根手指松开/滑出不误停另一根手指（或键盘）仍在按住的连发，
+     摇杆/环绕的触点也不会被武器抢走（各自 setPointerCapture + id 校验）。 */
+  function syncWeaponHold(kind){
+    if(!helmActive())return;
+    var h=state.battle.helm;
+    h.hold[kind]=!!(h.kbHold[kind]||
+      Object.keys(h.weaponIds[kind]).length);
+  }
   document.querySelectorAll(".helm-weapons [data-weapon]").forEach(function(btn){
     var kind=btn.dataset.weapon;
     btn.addEventListener("pointerdown",function(ev){
       ev.preventDefault();
       if(!helmActive())return;
-      state.battle.helm.hold[kind]=true;
+      var h=state.battle.helm;
+      if(h.joyId===ev.pointerId)return; /* 已是摇杆触点，不抢 */
+      h.weaponIds[kind][ev.pointerId]=true;
+      try{btn.setPointerCapture(ev.pointerId)}catch(e){}
+      syncWeaponHold(kind);
       helmFire(kind,false);
       updateHelmHud(1,true);
     });
-    ["pointerup","pointercancel","pointerleave"].forEach(function(type){
-      btn.addEventListener(type,function(){
-        if(helmActive())state.battle.helm.hold[kind]=false;
+    ["pointerup","pointercancel","lostpointercapture"].forEach(function(type){
+      btn.addEventListener(type,function(ev){
+        if(!helmActive())return;
+        var h=state.battle.helm;
+        if(!h.weaponIds[kind][ev.pointerId])return; /* 非本武器触点不处理 */
+        delete h.weaponIds[kind][ev.pointerId];
+        syncWeaponHold(kind);
       });
     });
     btn.addEventListener("click",function(ev){
@@ -4141,35 +4474,79 @@ async function toggleBattleFullscreen(){
     btn.addEventListener("contextmenu",function(ev){ev.preventDefault()});
   });
   var joy=$("helmJoy");
+  /* 浮动摇杆：底座原位中心 joyHome 与半径 joyR 在按下时量定（底座 transform
+     会改变 getBoundingClientRect，不能每帧现量中心）。拇指推过边缘（位移>R）时
+     底座被拖走跟随，使拇指始终落在底座边缘、输出保持满偏方向；反向时拇指
+     相对新底座中心立即内收，只需退一个半径即回中，不必退回最初的越界距离。 */
+  var joyHome=null,joyR=0;
   function joyFromEvent(ev){
-    var rect=joy.getBoundingClientRect();
-    var dx=(ev.clientX-(rect.left+rect.width/2))/(rect.width/2);
-    var dy=(ev.clientY-(rect.top+rect.height/2))/(rect.height/2);
-    var mag=Math.hypot(dx,dy);
-    if(mag>1){dx/=mag;dy/=mag}
-    if(Math.hypot(dx,dy)<0.08){dx=0;dy=0}
-    state.battle.helm.joy.x=dx;state.battle.helm.joy.y=dy;
+    var h=state.battle.helm;
+    if(!joyHome||!joyR)return;
+    var vx=ev.clientX-(joyHome.x+h.joyBase.x);
+    var vy=ev.clientY-(joyHome.y+h.joyBase.y);
+    var dist=Math.hypot(vx,vy);
+    if(dist>joyR){
+      /* 越界部分整段转给底座平移，拇指相对底座回到边缘 */
+      h.joyBase.x+=vx*(dist-joyR)/dist;
+      h.joyBase.y+=vy*(dist-joyR)/dist;
+      /* 底座中心不拖出游戏区（留半个半径），免得摇杆丢到屏外找不回 */
+      var stage=$("battle3d"),sr=stage?stage.getBoundingClientRect():null;
+      if(sr){
+        var m=joyR*0.5;
+        h.joyBase.x=Math.max(sr.left+m-joyHome.x,
+          Math.min(sr.right-m-joyHome.x,h.joyBase.x));
+        h.joyBase.y=Math.max(sr.top+m-joyHome.y,
+          Math.min(sr.bottom-m-joyHome.y,h.joyBase.y));
+      }
+      joy.style.transform="translate("+h.joyBase.x.toFixed(1)+"px,"+
+        h.joyBase.y.toFixed(1)+"px)";
+      vx=ev.clientX-(joyHome.x+h.joyBase.x);
+      vy=ev.clientY-(joyHome.y+h.joyBase.y);
+      dist=Math.hypot(vx,vy);
+    }
+    var dx=vx/joyR,dy=vy/joyR,mag=dist/joyR;
+    if(mag>1){dx/=mag;dy/=mag} /* 底座被游戏区边缘钳住时输出仍封顶满偏 */
+    if(mag<0.08){dx=0;dy=0}
+    h.joy.x=dx;h.joy.y=dy;
+    updateHelmHud(0,true);
+  }
+  function joyRelease(ev){
+    if(!helmActive()){ /* 操控已退出（如舰被击毁）：只复位底座视觉 */
+      joy.classList.remove("joy-active");
+      joy.style.transition="";joy.style.transform="";joyHome=null;
+      return;
+    }
+    var h=state.battle.helm;
+    if(h.joyId!==ev.pointerId)return; /* 非摇杆触点（武器/环绕）不松摇杆 */
+    h.joyId=null;h.joy.x=0;h.joy.y=0;h.joyBase={x:0,y:0};joyHome=null;
+    joy.classList.remove("joy-active");
+    joy.style.transition="transform .18s ease-out";
+    joy.style.transform="";
     updateHelmHud(0,true);
   }
   if(joy){
     joy.addEventListener("pointerdown",function(ev){
       if(!helmActive())return;
+      var h=state.battle.helm;
+      if(h.joyId!==null)return; /* 已有拇指在摇杆上，第二根手指不抢夺 */
+      if(h.weaponIds.gun[ev.pointerId]||h.weaponIds.missile[ev.pointerId]||
+         h.weaponIds.drone[ev.pointerId])return; /* 武器触点不转摇杆 */
       ev.preventDefault();
-      state.battle.helm.joyId=ev.pointerId;
+      /* 若底座还在滑回原位，先瞬时归位再量原位中心，避免量到过渡中的位置 */
+      joy.style.transition="none";joy.style.transform="";
+      var rect=joy.getBoundingClientRect();
+      joyHome={x:rect.left+rect.width/2,y:rect.top+rect.height/2};
+      joyR=rect.width/2;
+      h.joyBase={x:0,y:0};h.joyId=ev.pointerId;
+      joy.classList.add("joy-active");
       try{joy.setPointerCapture(ev.pointerId)}catch(e){}
       joyFromEvent(ev);
     });
     joy.addEventListener("pointermove",function(ev){
       if(helmActive()&&state.battle.helm.joyId===ev.pointerId)joyFromEvent(ev);
     });
-    ["pointerup","pointercancel"].forEach(function(type){
-      joy.addEventListener(type,function(ev){
-        if(helmActive()&&state.battle.helm.joyId===ev.pointerId){
-          state.battle.helm.joyId=null;
-          state.battle.helm.joy.x=0;state.battle.helm.joy.y=0;
-          updateHelmHud(0,true);
-        }
-      });
+    ["pointerup","pointercancel","lostpointercapture"].forEach(function(type){
+      joy.addEventListener(type,joyRelease);
     });
     joy.addEventListener("contextmenu",function(ev){ev.preventDefault()});
   }
@@ -4198,10 +4575,10 @@ async function toggleBattleFullscreen(){
     else if(key==="c"){h.keys.c=true}
     else if(key==="1"||key==="2"||key==="3"){
       var kind=key==="1"?"gun":(key==="2"?"missile":"drone");
-      if(!h.hold[kind]){h.hold[kind]=true;helmFire(kind,false)}
+      if(!h.kbHold[kind]){h.kbHold[kind]=true;syncWeaponHold(kind);helmFire(kind,false)}
     }else if(key===" "){
       ev.preventDefault();
-      if(!h.hold.gun){h.hold.gun=true;helmFire("gun",false)}
+      if(!h.kbHold.gun){h.kbHold.gun=true;syncWeaponHold("gun");helmFire("gun",false)}
     }else if(key==="f"&&!ev.repeat){$("helmAutoLock").click()}
     else if((key==="q"||key==="tab")&&!ev.repeat){ev.preventDefault();cycleHelmLock()}
     else if(key==="p"&&!ev.repeat){$("pauseBtn").click()}
@@ -4214,10 +4591,10 @@ async function toggleBattleFullscreen(){
     else if(key==="shift")h.keys.shift=false;
     else if(key==="r")h.keys.r=false;
     else if(key==="c")h.keys.c=false;
-    else if(key==="1")h.hold.gun=false;
-    else if(key==="2")h.hold.missile=false;
-    else if(key==="3")h.hold.drone=false;
-    else if(key===" ")h.hold.gun=false;
+    else if(key==="1"){h.kbHold.gun=false;syncWeaponHold("gun")}
+    else if(key==="2"){h.kbHold.missile=false;syncWeaponHold("missile")}
+    else if(key==="3"){h.kbHold.drone=false;syncWeaponHold("drone")}
+    else if(key===" "){h.kbHold.gun=false;syncWeaponHold("gun")}
   });
   function onFsChange(){
     updateBattleFsBtn();
@@ -4234,7 +4611,15 @@ function renderShipCtl(){
   var box=$("shipCtl"),b=state.battle;
   if(!box)return;
   if(helmActive()){box.hidden=true;shipCtlSig="";return}
-  /* 签名缓存：内容没变不重绘，避免周期刷新打断点击 */
+  /* 高度火控实时值（选中己舰对锁定目标，无锁定对最近敌舰作参考） */
+  var ctlTarget=null,ctlRef=false,ctlNow=null;
+  if(b&&b.running&&b.selected&&b.selected.alive&&b.selected.side==="player"){
+    ctlTarget=(b.selected.lockTarget&&b.selected.lockTarget.alive)?b.selected.lockTarget:null;
+    if(!ctlTarget){var ne=nearestEnemy(b.selected);ctlTarget=ne.unit;ctlRef=!!ctlTarget}
+    if(ctlTarget)ctlNow=altitudeFireControl(b.selected,ctlTarget,"shell");
+  }
+  /* 签名缓存：内容没变不重绘，避免周期刷新打断点击；高度按 100 米分桶进签名，
+     高差/修正变化时面板随 0.6 秒周期刷新，不必等其它状态变化。 */
   var sig=!b||!b.running?"off":(!b.selected||!b.selected.alive
     ?"pick:"+b.units.filter(function(x){return x.side==="player"&&x.alive})
       .map(function(x){return x.code+Math.round(x.hp/x.maxHp*100)}).join(",")
@@ -4242,6 +4627,8 @@ function renderShipCtl(){
       Math.round(b.selected.maxShield?b.selected.shield/b.selected.maxShield*100:0),
       b.selected.lockTarget?b.selected.lockTarget.name+b.selected.lockTarget.row:"",
       b.selected.waypoints.length,Math.round(b.selected.altGoal||0),
+      Math.round((b.selected.alt||0)/10),
+      ctlNow?Math.round(ctlNow.dAltM/100)+"|"+ctlNow.pct+"|"+ctlNow.blockerName:"",
       b.units.filter(function(x){return x.side==="enemy"&&x.alive}).length].join("|"));
   if(sig===shipCtlSig&&box.innerHTML)return;
   shipCtlSig=sig;
@@ -4262,11 +4649,18 @@ function renderShipCtl(){
   var u=b.selected;
   box.hidden=false;
   if(u.side!=="player"){
+    var nearOwn=null,nearD=1e12;
+    b.units.forEach(function(x){if(x.alive&&x.side==="player"){
+      var dd=Math.hypot(x.x-u.x,x.y-u.y);if(dd<nearD){nearD=dd;nearOwn=x}}});
+    var eCtl=nearOwn?altitudeFireControl(nearOwn,u,"shell"):null;
     box.innerHTML='<div class="sc-name">'+icon("target")+esc(u.name)+
       '<span class="sc-mode hold">敌舰 · '+ROW_NAMES[u.row]+'</span></div>'+
       '<div>'+hullDef(u.hull).name+' · '+hullDef(u.hull).len+' m · 舰体 '+Math.round(u.hp/u.maxHp*100)+'%'+
-      (u.maxShield>0?' · 护盾 '+Math.round(u.shield/u.maxShield*100)+'%':"")+'</div>'+
-      '<div class="sc-hint">先点击一艘己方舰船选中，再点击敌舰即可改锁定目标。</div>';
+      (u.maxShield>0?' · 护盾 '+Math.round(u.shield/u.maxShield*100)+'%':"")+
+      ' · 高度 <b>'+Math.round((u.alt||0)*10)+' m</b>'+
+      (eCtl?' · 与最近己舰 <b>'+esc(nearOwn.name)+'</b> 高差 <b>'+
+        Math.abs(Math.round(eCtl.dAltM))+' m</b> · 其'+altCtlText(eCtl):"")+'</div>'+
+      '<div class="sc-hint">先点击一艘己方舰船选中，再点击敌舰即可改锁定目标。高差≤600m无惩罚，超出主炮每100m约-0.6%。</div>';
     return;
   }
   var modeTxt=u.weaponMode==="hold"?"停火":(u.weaponMode==="focus"?"集火":"自动开火");
@@ -4280,6 +4674,12 @@ function renderShipCtl(){
     (u.stats.drones?' · 无人机 '+u.stats.drones+'（半径 '+(u.stats.droneRange/1000).toFixed(1)+' km）':"")+
     (u.stats.repairRange?' · 支援半径 '+(u.stats.repairRange/1000).toFixed(1)+' km':"")+
     ' · 高度 <b>'+Math.round((u.alt||0)*10)+' m</b></div>'+
+    (ctlNow?'<div style="color:'+(ctlNow.pct<=-8?"#f5c86e":"var(--ui-text-2)")+'">高度火控：'+
+      (ctlRef?"最近敌舰 <b>"+esc(ctlTarget.name)+"</b>（参考，锁定后按锁定目标）"
+             :"锁定目标 <b>"+esc(ctlTarget.name)+"</b>")+
+      ' 高度 <b>'+Math.round((ctlTarget.alt||0)*10)+' m</b> · 双方高差 <b>'+
+      Math.abs(Math.round(ctlNow.dAltM))+' m</b> · '+altCtlText(ctlNow)+
+      (ctlNow.pct===0?' · 同层/小高差无惩罚':' · 贴近其高度层可消除高差项')+'</div>':"")+
     '<div class="sc-btns">'+
     '<button data-sc="helm" class="on">'+icon("helm")+'第三人称操控（全屏）</button>'+
     '<button data-sc="auto" class="'+(u.weaponMode==="auto"?"on":"")+'">'+icon("nav-battle")+'开火</button>'+
@@ -4297,7 +4697,7 @@ function renderShipCtl(){
       return '<button data-lock-unit="'+esc(x.name)+'|'+x.row+'" class="'+(u.lockTarget===x?"on":"")+'">'+
         icon("target")+esc(x.name)+' · '+ROW_NAMES[x.row]+'</button>';
     }).join("")+'</div>'+
-    '<div class="sc-hint">拖动本舰虚影设定移动轨迹点（Shift 拖动追加）；点敌舰改锁定目标；拖空白处旋转镜头。第三人称操控：左摇杆+换挡航行，右侧武器手动开火，自动锁定可选目标。</div>';
+    '<div class="sc-hint">拖动本舰虚影设定移动轨迹点（Shift 拖动追加）；点敌舰改锁定目标；拖空白处旋转镜头。高度火控：高差≤600m无惩罚，超出主炮每100m约-0.6%（封顶-18%），中间舰挡炮线再减伤（封顶-15%，总不低于-25%）；导弹/无人机×0.4/×0.2。</div>';
 }
 function selectBattleUnit(u){
   var b=state.battle;if(!b)return;
@@ -4465,6 +4865,11 @@ function endDrag(commit){
       /* 操控层控件（摇杆/武器/面板）自有处理，不进相机/拾取逻辑 */
       if(ev.target.closest&&ev.target.closest("button,.joy,.helm-panel"))return;
       var h=b.helm;
+      /* 按 pointerId 分工：摇杆/武器触点（捕获后事件仍冒泡到画布）不进环绕，
+         环绕/缩放最多占两根手指，第三根不抢锁定/换船 */
+      if(h.joyId===ev.pointerId||h.weaponIds.gun[ev.pointerId]||
+         h.weaponIds.missile[ev.pointerId]||h.weaponIds.drone[ev.pointerId])return;
+      if(!helmPointers[ev.pointerId]&&Object.keys(helmPointers).length>=2)return;
       helmPointers[ev.pointerId]={x:ev.clientX,y:ev.clientY};
       var ids=Object.keys(helmPointers);
       if(ids.length===2){
@@ -4552,11 +4957,20 @@ function endDrag(commit){
     }
   });
   function helmPointerEnd(ev){
+    var wasTracked=!!helmPointers[ev.pointerId];
     delete helmPointers[ev.pointerId];
     if(helmActive()){
       var h=state.battle.helm;
       if(h.orbit&&h.orbit.id===ev.pointerId)h.orbit=null;
-      if(Object.keys(helmPointers).length<2)h.pinchDist=0;
+      var rest=Object.keys(helmPointers);
+      if(rest.length<2)h.pinchDist=0;
+      /* 双指缩放松开一根：剩下那根无缝接管环绕，不必抬手重按；
+         摇杆/武器触点从不进 helmPointers，不会被这里误接管 */
+      if(wasTracked&&rest.length===1&&!h.orbit){
+        var rp=helmPointers[rest[0]];
+        h.orbit={id:+rest[0],x:rp.x,y:rp.y};
+        h.lastOrbitAt=performance.now();
+      }
       return true;
     }
     return false;
@@ -4568,6 +4982,9 @@ function endDrag(commit){
   box.addEventListener("pointercancel",function(ev){
     if(helmPointerEnd(ev))return;
     endDrag(false);
+  });
+  box.addEventListener("lostpointercapture",function(ev){
+    if(helmActive())helmPointerEnd(ev);
   });
   box.addEventListener("dblclick",function(){
     if(helmActive()){
@@ -4676,10 +5093,13 @@ function drawBattle(now){
       ctx.restore();
     }else{
       var a2=Math.atan2(p.vy,p.vx),len=p.kind==="drone"?13:20;
-      ctx.strokeStyle=p.kind==="drone"?"#7fd8ff":(p.side==="player"?"#ffb35c":"#ff8a70");
+      ctx.strokeStyle=p.kind==="drone"?(p.side==="player"?"#7fd8ff":"#ff8a4d")
+        :(p.side==="player"?"#ffb35c":"#ff8a70");
+      if(p.kind==="drone"&&p.phase==="return")ctx.globalAlpha=0.6;
       ctx.lineWidth=p.kind==="drone"?2:3;
       ctx.beginPath();ctx.moveTo(p.x-Math.cos(a2)*len,p.y-Math.sin(a2)*len);ctx.lineTo(p.x,p.y);ctx.stroke();
       ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(p.x,p.y,2,0,7);ctx.fill();
+      ctx.globalAlpha=1;
     }
   });
   b.particles.forEach(function(p){
@@ -6861,6 +7281,7 @@ function disposeShipFx(group){
     if(f.glow&&f.glow.material)f.glow.material.dispose();
   });
   (ud.nozzleGlows||[]).forEach(function(g){if(g.mat)g.mat.dispose()});
+  if(ud.idBandMat)ud.idBandMat.dispose();
   if(ud.flameParticles&&ud.flameParticles.points){
     ud.flameParticles.points.geometry.dispose();
     ud.flameParticles.points.material.dispose();
@@ -7133,7 +7554,10 @@ function buildPools3D(){
   }
   var droneMat=new THREE.MeshBasicMaterial({color:0x7fd8ff,blending:THREE.AdditiveBlending,
     transparent:true,opacity:0.95,depthWrite:false});
-  for(i=0;i<90;i++){
+  var droneMatEnemy=new THREE.MeshBasicMaterial({color:0xff8a4d,blending:THREE.AdditiveBlending,
+    transparent:true,opacity:0.95,depthWrite:false});
+  battlePools.droneMats={player:droneMat,enemy:droneMatEnemy}; /* 敌我分色 */
+  for(i=0;i<130;i++){ /* 返航段在场更久，池扩容防满编时丢渲染 */
     mesh=new THREE.Mesh(GEO3D.box,droneMat);
     mesh.scale.set(13,1.2,1.2);mesh.visible=false;battleGroup.add(mesh);
     battlePools.drones.push(mesh);
@@ -7180,6 +7604,64 @@ function spawnFlash3D(x,y,z,size,color){
     }
   }
 }
+/* 远景敌我识别色带：s 系冷蓝 / f 系暖橙各一套，沿两舷上沿三段断续
+   排布（段位贴合各自宽肩站位：s 后宽前收、f 中段最宽），克制不花哨。
+   随镜头距离变粗变亮保证远景可读；近景目标厚度 <2px 直接隐藏，
+   不抢舰体细节；封顶后仍 <2px（小舰极远）同样隐藏避免闪烁。 */
+function makeIdBand(u,ship){
+  var dims=ship.userData.dims||{W:3,H:1.6};
+  var mat=new THREE.MeshBasicMaterial({
+    color:u.enemy?0xff7a26:0x2fb9ff,transparent:true,opacity:0,
+    blending:THREE.AdditiveBlending,depthWrite:false});
+  var group=new THREE.Group();group.visible=false;
+  var xs=[-2.55,-0.1,2.35],lens=[2.45,2.65,2.25];
+  var zf=u.enemy?[0.74,0.92,0.66]:[0.90,0.83,0.55]; /* 宽肩站位区分阵营 */
+  var yf=[0.23,0.26,0.19];
+  var yaw=u.enemy?[-0.10,0.07,0.13]:[0.03,0.09,0.17]; /* 随舷侧收分倾斜 */
+  var meshes=[];
+  [-1,1].forEach(function(side){
+    for(var i=0;i<3;i++){
+      var mesh=new THREE.Mesh(GEO3D.box,mat);
+      mesh.position.set(xs[i],dims.H*yf[i],
+        side*(dims.W*0.5*zf[i]+0.035));
+      mesh.rotation.y=side*yaw[i];
+      mesh.scale.set(lens[i],0.09,0.07);
+      mesh.renderOrder=10;
+      group.add(mesh);meshes.push(mesh);
+    }
+  });
+  ship.add(group);
+  ship.userData.idBandMat=mat; /* disposeShipFx 统一释放 */
+  return {group:group,mat:mat,meshes:meshes};
+}
+function updateIdBand(u,wx,wy,wz,box){
+  var band=u.idBand;
+  if(!band)return;
+  if(!u.alive||!battleCamera){band.group.visible=false;return}
+  var dx=battleCamera.position.x-wx,dy=battleCamera.position.y-wy,
+      dz=battleCamera.position.z-wz;
+  var dist=Math.max(1,Math.hypot(dx,dy,dz));
+  var viewH=Math.max(1,box.clientHeight||540);
+  var worldPerPx=2*dist*Math.tan(battleCamera.fov*Math.PI/360)/viewH;
+  var shipL=shipLen3D(u.hull),shipPx=shipL/worldPerPx;
+  /* farK：舰长屏幕尺寸 340px(近)->28px(远) 对数映射 0->1 */
+  var farK=(Math.log(340)-Math.log(Math.max(2,shipPx)))
+    /(Math.log(340)-Math.log(28));
+  farK=Math.max(0,Math.min(1,farK));
+  var targetPx=1.45+1.45*farK; /* 越远目标厚度越大（1.45->2.9px，舰长约130px以下开始淡入） */
+  var thickWorld=Math.min(targetPx*worldPerPx,shipL*0.22); /* 防变色块封顶 */
+  var thickPx=thickWorld/worldPerPx;
+  if(thickPx<2){band.group.visible=false;return} /* <2px 隐藏防闪烁/近景淡出 */
+  var fadeIn=Math.min(1,(thickPx-2)/0.6);
+  fadeIn=fadeIn*fadeIn*(3-2*fadeIn); /* 2->2.6px 平滑淡入，不跳变 */
+  band.mat.opacity=(0.08+0.50*farK)*fadeIn; /* 越远越亮 */
+  var thickLocal=thickWorld/Math.max(0.001,u.g3scale||1);
+  band.meshes.forEach(function(mesh){
+    mesh.scale.y=thickLocal;
+    mesh.scale.z=Math.max(0.07,thickLocal*0.5); /* 俯视时同样可读 */
+  });
+  band.group.visible=band.mat.opacity>0.015;
+}
 function buildBattle3D(){
   if(!window.THREE||!state.battle)return;
   if(!battleScene){try{initBattle3D()}catch(e){if(window.console)console.error(e);return}}
@@ -7203,6 +7685,7 @@ function buildBattle3D(){
     u.baseYaw=ship.rotation.y;
     battleGroup.add(ship);
     u.g3=ship;u.g3scale=sc;u.wasAlive=true;u.layerY=u.alt||0; /* 高度层由三维机动驱动 */
+    u.idBand=makeIdBand(u,ship); /* 远景敌我识别色带（s 冷蓝 / f 暖橙） */
     /* 射程圈（米 -> 世界单位）：全舰淡显，选中舰加亮；维修舰另有绿色支援圈 */
     if(u.side==="player"){
       var ringR=u.stats.range/10;
@@ -7431,6 +7914,7 @@ function renderBattle3D(now,dt){
     /* 航向：逻辑 heading -> 世界 yaw=-heading（舰首 +X），静止时 heading
        回正对敌（玩家 0 / 敌方 π），机动时舰首朝速度方向 */
     u.g3.rotation.y=-u.heading; /* 航向不摆动 */
+    updateIdBand(u,wx,wy,wz,box); /* 色带随镜头距离变粗变亮/近景淡出 */
     var spdNow=Math.hypot(u.vx||0,u.vy||0);
     var thrustT=u.alive?Math.max(0.3,Math.min(1,
       0.52+Math.min(0.34,spdNow/420)+Math.min(0.18,u.stats.speed/420)
@@ -7501,14 +7985,20 @@ function renderBattle3D(now,dt){
     var mesh=pool[idx];
     mesh.visible=true;
     var pProg=p.d0?Math.max(0,Math.min(1,1-Math.hypot(p.target.x-p.x,p.target.y-p.y)/p.d0)):1;
-    var pAlt=(p.alt0||0)+(((p.target.alt)||0)-(p.alt0||0))*pProg
-      +(p.kind==="missile"?Math.sin(pProg*Math.PI)*36:(p.kind==="drone"?Math.sin(pProg*Math.PI)*18:0));
+    var pAlt=(p.kind==="drone"&&p.altCur!==undefined)?p.altCur
+      :(p.alt0||0)+(((p.target.alt)||0)-(p.alt0||0))*pProg
+      +(p.kind==="missile"?Math.sin(pProg*Math.PI)*36:0);
     mesh.position.set((p.x-640)/MAP_DIV,pAlt+6,(p.y-360)/MAP_DIV);
     mesh.rotation.y=-Math.atan2(p.vy,p.vx);
     if(p.kind==="shell")mesh.scale.set((p.side==="player"?23:19)*tracerMul,
       1.6*Math.sqrt(tracerMul),1.6*Math.sqrt(tracerMul));
-    else if(p.kind==="drone")mesh.scale.set(13*tracerMul,
-      1.2*Math.sqrt(tracerMul),1.2*Math.sqrt(tracerMul));
+    else if(p.kind==="drone"){
+      if(battlePools.droneMats)
+        mesh.material=p.side==="player"?battlePools.droneMats.player
+          :battlePools.droneMats.enemy;
+      mesh.scale.set(13*tracerMul*(p.phase==="return"?0.82:1),
+        1.2*Math.sqrt(tracerMul),1.2*Math.sqrt(tracerMul));
+    }
     else mesh.scale.setScalar(Math.min(3.5,tracerMul));
   });
   /* 维修光束 */
@@ -7686,6 +8176,7 @@ function renderBattle3D(now,dt){
     addDesign("天衡级战列巡洋舰","battlecruiser",{gun:3,missile:2,shield:2,engine:1,armor:2});
     addDesign("旧帝国战列舰（对照）","e_battleship",{gun:3,missile:1,shield:2,armor:1,engine:1});
     /* 舰型扩充 14 型种子图纸：按各型职责配装，测试版全解锁免扣费建造验收 */
+    addDesign("哨戒级护卫艇 I 型","corvette",{gun:1,shield:1,engine:1});
     addDesign("哨戒级护航艇 II 型","corvette2",{gun:1,shield:1,engine:1});
     addDesign("突击级护航艇 III 型","corvette3",{gun:2,missile:1});
     addDesign("支援级护航艇 IV 型","corvette4",{cargo:2,repair:1,engine:1});
