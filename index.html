@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>未央舰队 Demo</title>
-<meta name="weiyang-build" content="20270101-104556-04f05b74"><!-- weiyang-build:20270101-104556-04f05b74 -->
+<meta name="weiyang-build" content="20270101-112040-7713af80"><!-- weiyang-build:20270101-112040-7713af80 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -1033,6 +1033,9 @@ details.help b{color:var(--ui-cyan-hi)}
 .ship-ctl .sc-hint{color:var(--ui-text-3);margin-top:7px}
 .unit-label.selected .u-name{outline:1px solid var(--ui-cyan);color:#fff}
 .unit-label.locked .u-name{outline:1px solid var(--ui-accent);color:#ffe2b0}
+/* 关闭血条：只隐藏 3D 标签的血条/护盾条，舰名与选中/锁定描边保留 */
+#battlePanel.hide-hpbar .unit-label .u-bar,
+#battlePanel.hide-hpbar .unit-label .u-shield{display:none}
 @media (max-width:680px){.ship-ctl{left:6px;right:6px;bottom:6px;max-width:none;padding:8px 10px}
   .ship-ctl .sc-hint{display:none}}
 
@@ -1461,6 +1464,7 @@ body.battle-immersive-on{overflow:hidden}
         <span class="b-title" id="battleTitle"><svg class="icon" aria-hidden="true"><use href="#icon-nav-battle"/></svg>舰队指挥</span>
         <span class="view-btns" role="group" aria-label="战斗视角"><button data-bview="persp" class="on">透视</button><button data-bview="top">俯视</button><button data-bview="side">侧视</button></span>
         <label><input type="checkbox" id="showRange" checked> 显示射程</label>
+        <label><input type="checkbox" id="showHpBar" checked> 显示血条</label>
         <button class="ctl-btn" id="pauseBtn"><svg class="icon" aria-hidden="true"><use href="#icon-pause"/></svg>暂停</button>
         <button class="ctl-btn" id="speedBtn"><img class="icon icon-png" src="assets/ui/img_arrows_go.png" alt="" aria-hidden="true">速度 ×1</button>
         <button class="ctl-btn fs-entry" id="battleFsBtn" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-expand"/></svg><span id="battleFsLabel">一键全屏</span></button>
@@ -1544,7 +1548,7 @@ body.battle-immersive-on{overflow:hidden}
   </section>
 </div>
 <div id="toast" role="status"></div>
-<script src="assets/models/asset16.js?v=20270101-104556-04f05b74"></script>
+<script src="assets/models/asset16.js?v=20270101-112040-7713af80"></script>
 <script>
 "use strict";
 /* ================= 测试模式 =================
@@ -3482,11 +3486,168 @@ function altCtlText(ctl){
     altPenText(ctl.altPen)+"% × 遮挡项 -"+altPenText(ctl.occPen)+"%"+
     (ctl.blockerName?"，"+esc(ctl.blockerName)+" 挡炮线":"")+"）";
 }
-function spawnParticles(x,y,n,color,speed,size){
-  var b=state.battle;
-  for(var i=0;i<n;i++){
+/* ===== MFX_PATCH_V1 导弹特效: 预分配环形粒子池 + 发射/烟迹/命中 =====
+   kind: 0 火花 1 烟 2 火球 3 闪光。池分两区: 爆发区(前45%)与烟迹区(后55%),
+   烟满只覆盖最旧的烟, 不挤掉爆炸/闪光。每场战斗预分配 2400 槽一次,
+   之后零 new 对象; 存活总量按舰队规模/移动端/减少动态分档封顶。
+   降载判断复用现有 bigFleet(>18 舰停更舰尾粒子) 与 IS_MOBILE。 */
+var MFX_POOL_MAX=2400;
+function mfxBudget(b){
+  var units=(b&&b.units)?b.units.length:0;
+  var mobile=(typeof IS_MOBILE!=="undefined"&&IS_MOBILE)?1:0;
+  var reduced=(typeof REDUCED_MOTION!=="undefined"&&REDUCED_MOTION)?1:0;
+  var big=((b&&b.bigFleet)||units>18)?1:0;
+  var key=units*8+mobile*4+reduced*2+big;
+  if(b&&b._mfxKey===key&&b._mfxBudget)return b._mfxBudget;
+  var cap,scale,smokeInt;
+  if(reduced){cap=700;scale=0.30;smokeInt=0.160}
+  else if(units>72){cap=mobile?900:1500;scale=mobile?0.30:0.45;smokeInt=mobile?0.150:0.100}
+  else if(big){cap=mobile?1200:1900;scale=mobile?0.45:0.65;smokeInt=mobile?0.110:0.070}
+  else{cap=mobile?1500:2400;scale=mobile?0.65:1;smokeInt=mobile?0.080:0.045}
+  var bud={cap:cap,scale:scale,smokeInt:smokeInt,units:units,mobile:!!mobile,big:!!big};
+  if(b){b._mfxKey=key;b._mfxBudget=bud}
+  return bud;
+}
+function mfxPool(b){
+  if(!b.mfxPool){
+    b.mfxPool=new Array(MFX_POOL_MAX);
+    for(var i=0;i<MFX_POOL_MAX;i++)
+      b.mfxPool[i]={kind:0,x:0,y:0,alt:0,vx:0,vy:0,vh:0,life:0,max:1,
+        color:"#ffffff",cr:1,cg:1,cb:1,size:2,alpha:1,grow:0};
+    b.mfxHeadB=0;b.mfxHeadS=0;
+  }
+  return b.mfxPool;
+}
+function mfxCount(n,bud,min){
+  return Math.max(min||0,Math.round(n*bud.scale));
+}
+function mfxSpawn(b,kind,x,y,alt,vx,vy,vh,life,size,color,alpha,grow){
+  var bud=mfxBudget(b),pool=mfxPool(b),idx;
+  var smokeCap=Math.floor(bud.cap*0.55);
+  if(kind===1){idx=MFX_POOL_MAX-smokeCap+(b.mfxHeadS%smokeCap);b.mfxHeadS++}
+  else{idx=b.mfxHeadB%(bud.cap-smokeCap);b.mfxHeadB++}
+  var p=pool[idx];
+  p.kind=kind;p.x=x;p.y=y;p.alt=alt||0;p.vx=vx;p.vy=vy;p.vh=vh||0;
+  p.life=p.max=life;p.size=size;p.color=color;p.alpha=alpha;p.grow=grow||0;
+  var n=parseInt(color.slice(1),16);
+  p.cr=((n>>16)&255)/255;p.cg=((n>>8)&255)/255;p.cb=(n&255)/255;
+}
+function mfxFlash3D(x,y,alt,size,color,life,light,prio){
+  if(typeof spawnFlash3D!=="function"||typeof MAP_DIV!=="number")return;
+  spawnFlash3D((x-640)/MAP_DIV,(alt||0)+6,(y-360)/MAP_DIV,size,color,life,light,prio);
+}
+/* 发射: 短闪 + 后喷火舌 + 扩散烟团 + 火花; 玩家冷蓝白 / 敌方暖橙 */
+function mfxLaunch(b,x,y,alt,side,ux,uy){
+  var bud=mfxBudget(b),player=side==="player";
+  var off=(Math.random()-0.5)*30; /* 双发齐射时两团烟错开, 不叠成一团 */
+  var ox=x-uy*off,oy=y+ux*off,i,a,v;
+  mfxSpawn(b,3,ox,oy,alt,-ux*60,-uy*60,0,0.13,9,
+    player?"#dff4ff":"#ffe2b8",1,1.6);
+  var nf=mfxCount(3,bud,1);
+  for(i=0;i<nf;i++){
+    v=120+Math.random()*190;
+    mfxSpawn(b,2,ox-ux*10,oy-uy*10,alt,
+      -ux*v-uy*(Math.random()-0.5)*90,-uy*v+ux*(Math.random()-0.5)*90,
+      (Math.random()-0.5)*14,0.22+Math.random()*0.13,5+Math.random()*2.4,
+      player?"#7fd8ff":"#ff9a3d",0.9,1.2);
+  }
+  var ns=mfxCount(9,bud,2);
+  for(i=0;i<ns;i++){
+    v=35+Math.random()*95;
+    mfxSpawn(b,1,ox-ux*14,oy-uy*14,alt+(Math.random()-0.5)*8,
+      -ux*v-uy*(Math.random()-0.5)*140,-uy*v+ux*(Math.random()-0.5)*140,
+      3+Math.random()*8,0.7+Math.random()*0.55,5.5+Math.random()*3.2,
+      player?"#9fc6dd":"#d8a583",0.30,2.4);
+  }
+  var nk=mfxCount(5,bud,1),back=Math.atan2(-uy,-ux);
+  for(i=0;i<nk;i++){
+    a=back+(Math.random()-0.5)*1.6;v=180+Math.random()*340;
+    mfxSpawn(b,0,ox,oy,alt,Math.cos(a)*v,Math.sin(a)*v,
+      (Math.random()-0.5)*30,0.3+Math.random()*0.35,2+Math.random()*1.4,
+      player?"#bfe9ff":"#ffb35c",0.95,0);
+  }
+  mfxFlash3D(ox,oy,alt,player?25:28,player?0x9fdcff:0xffa050,0.16,5200,0);
+}
+/* 命中爆炸: 闪光+火球+碎片火花+烟; shieldFrac>=1 全护盾命中(青蓝), 否则舰体(橙红),
+   部分破盾混青蓝火花。只做特效, 不碰伤害结算。 */
+function mfxHit(b,x,y,alt,shieldFrac,side){
+  var bud=mfxBudget(b),shield=shieldFrac>=0.999,partial=shieldFrac>0.001&&!shield;
+  var i,a,v;
+  mfxSpawn(b,3,x,y,alt,0,0,0,0.16,shield?10:12.5,
+    shield?"#e2f6ff":"#fff0d0",1,1.7);
+  var nf=mfxCount(shield?3:4,bud,1);
+  for(i=0;i<nf;i++){
+    a=Math.random()*Math.PI*2;v=55+Math.random()*165;
+    mfxSpawn(b,2,x,y,alt,Math.cos(a)*v,Math.sin(a)*v,(Math.random()-0.5)*22,
+      0.30+Math.random()*0.20,7+Math.random()*3.4,
+      shield?"#57c8ff":(i%2?"#ff7a3d":"#ffb35c"),0.9,1.8);
+  }
+  var ns=mfxCount(shield?4:8,bud,2);
+  for(i=0;i<ns;i++){
+    a=Math.random()*Math.PI*2;v=28+Math.random()*115;
+    mfxSpawn(b,1,x,y,alt+(Math.random()-0.5)*10,Math.cos(a)*v,Math.sin(a)*v,
+      4+Math.random()*9,0.9+Math.random()*0.65,6+Math.random()*3.4,
+      shield?"#8fb8cc":"#8a7a6e",shield?0.22:0.34,2.6);
+  }
+  var nk=mfxCount(shield?14:18,bud,4);
+  for(i=0;i<nk;i++){
+    a=Math.random()*Math.PI*2;
+    v=shield?320+Math.random()*440:260+Math.random()*420;
+    mfxSpawn(b,0,x,y,alt,Math.cos(a)*v,Math.sin(a)*v,(Math.random()-0.5)*64,
+      0.35+Math.random()*0.45,2.1+Math.random()*1.3,
+      shield||(partial&&i%3===0)?(i%2?"#7fd8ff":"#dff4ff"):(i%2?"#ffb35c":"#ff7a5c"),
+      0.98,0);
+  }
+  mfxFlash3D(x,y,alt,shield?34:46,shield?0x7fd8ff:0xffb35c,
+    shield?0.30:0.42,shield?13000:22000,1);
+}
+/* 飞行烟迹: 按预算间隔采样入池(替代旧 p.trail 每帧 new 对象+filter),
+   烟速低、留轨迹曲线, 制导转弯可读; 小舰队档额外混亮芯火舌粒子。 */
+function mfxSmokeTrail(b,p,dt){
+  var bud=mfxBudget(b);
+  p.mfxAcc=(p.mfxAcc||0)+dt;
+  if(p.mfxAcc<bud.smokeInt)return;
+  p.mfxAcc=p.mfxAcc%bud.smokeInt; /* 大步长也只补一颗, 不爆量 */
+  var sp=Math.hypot(p.vx,p.vy)||1,ux=p.vx/sp,uy=p.vy/sp;
+  var prog=p.d0?Math.max(0,Math.min(1,
+    1-Math.hypot(p.target.x-p.x,p.target.y-p.y)/p.d0)):1;
+  var alt=(p.alt0||0)+(((p.target.alt)||0)-(p.alt0||0))*prog
+    +Math.sin(prog*Math.PI)*36; /* 与 3D 弹体高度公式一致, 烟不脱节 */
+  p.altCur=alt;
+  var player=p.side==="player";
+  mfxSpawn(b,1,p.x-ux*18,p.y-uy*18,alt,
+    -p.vx*0.035-uy*(Math.random()-0.5)*38,
+    -p.vy*0.035+ux*(Math.random()-0.5)*38,
+    3+Math.random()*6,0.95,4.6+Math.random()*1.7,
+    player?"#9fc6dd":"#d8a583",0.34,2.3);
+  if(bud.scale>=0.65&&Math.random()<0.35)
+    mfxSpawn(b,2,p.x-ux*14,p.y-uy*14,alt,-p.vx*0.10,-p.vy*0.10,0,
+      0.18,3.1,player?"#7fd8ff":"#ff9a3d",0.75,0.8);
+}
+function mfxUpdateParticles(b,dt){
+  if(!b.mfxPool)return;
+  var drag=[Math.exp(-1.15*dt),Math.exp(-2.0*dt),Math.exp(-3.2*dt),Math.exp(-4*dt)];
+  var pool=b.mfxPool;
+  for(var i=0;i<pool.length;i++){
+    var p=pool[i];
+    if(p.life<=0)continue;
+    p.life-=dt;
+    if(p.life<=0)continue;
+    p.x+=p.vx*dt;p.y+=p.vy*dt;p.alt+=p.vh*dt;
+    var d=drag[p.kind];
+    p.vx*=d;p.vy*=d;p.vh*=Math.exp(-0.9*dt);
+    if(p.kind===1)p.vh+=3*dt; /* 烟团缓升扩散 */
+  }
+}
+function spawnParticles(x,y,n,color,speed,size,opts){
+  var b=state.battle,bud=mfxBudget(b);
+  var cnt=Math.max(3,Math.round(n*Math.max(bud.scale,n>=36?0.5:0)));
+  var alt=(opts&&opts.alt)||0;
+  for(var i=0;i<cnt;i++){
     var a=Math.random()*Math.PI*2,v=(0.3+Math.random()*0.7)*speed;
-    b.particles.push({x:x,y:y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,h:(Math.random()-0.5)*1.6,vh:(Math.random()-0.3)*3.2,life:0.5+Math.random()*0.7,max:1.2,color:color,size:size*(0.6+Math.random())});
+    mfxSpawn(b,0,x,y,alt,Math.cos(a)*v,Math.sin(a)*v,
+      (Math.random()-0.3)*42,0.5+Math.random()*0.7,
+      size*(0.6+Math.random()),color,0.95,0);
   }
 }
 function dealDamage(target,dmg,source,kind,altCtl){
@@ -3551,8 +3712,12 @@ function dealDamage(target,dmg,source,kind,altCtl){
       "，火控修正 <b>"+ctl.pct+"%</b>（高差项 -"+altPenText(ctl.altPen)+
       "% × 遮挡项 -"+altPenText(ctl.occPen)+"%）。贴近目标高度层、避开中间舰可消除。","warn");
   }
-  spawnParticles(target.x+(Math.random()-0.5)*60,target.y+(Math.random()-0.5)*26,
-    kind==="missile"?14:6,shieldHit>=dmg?"#7fd8ff":"#ffb35c",kind==="missile"?430:310,2.6);
+  if(kind==="missile")
+    mfxHit(b,target.x+(Math.random()-0.5)*60,target.y+(Math.random()-0.5)*26,
+      target.alt||0,dmg>0?shieldHit/dmg:0,source?source.side:null);
+  else
+    spawnParticles(target.x+(Math.random()-0.5)*60,target.y+(Math.random()-0.5)*26,
+      6,shieldHit>=dmg?"#7fd8ff":"#ffb35c",310,2.6,{alt:target.alt||0});
   if(target.hp<=0){
     target.hp=0;target.alive=false;target.deathT=0;
     spawnParticles(target.x,target.y,70,"#ffb35c",660,3.6);
@@ -3586,11 +3751,12 @@ function fireProjectile(u,target,kind,dmg){
   var speed=kind==="missile"?Math.max(650,Math.min(1900,d/2.0))
     :(kind==="drone"?Math.max(1400,Math.min(3800,d/0.85)):Math.max(1600,Math.min(5600,d/0.5)));
   b.projectiles.push({x:sx,y:sy,vx:dx/d*speed,vy:dy/d*speed,target:target,dmg:dmg,kind:kind,
-    side:u.side,source:u,life:d/speed*1.8+1.5,maxSpeed:speed*1.15,accel:speed*1.4,trail:[],
+    side:u.side,source:u,life:d/speed*1.8+1.5,maxSpeed:speed*1.15,accel:speed*1.4,trail:[],mfxAcc:Math.random()*0.04,
     alt0:u.alt||0,d0:d, /* 弹道高度自出膛层渐变到目标层 */
     phase:kind==="drone"?"out":null, /* 无人机状态机：out 出击 / return 返航对接 */
     dockSide:Math.random()<0.5?-1:1,altCur:u.alt||0,returnCruise:0,
     altCtl:altitudeFireControl(u,target,kind)}); /* 开火瞬间高度/遮挡快照 */
+  if(kind==="missile")mfxLaunch(b,sx,sy,u.alt||0,u.side,dx/d,dy/d);
 }
 /* 无人机返航：打击完成、目标被击毁或去程超时即召回，不再凭空消失。
    期望速度 = 母舰速度（含转向时对接点的旋转分量）+ 接近分量：远段
@@ -3799,12 +3965,10 @@ function updateBattle(dt){
       p.vx+=dx/d*acc*dt;p.vy+=dy/d*acc*dt;
       var sp=Math.hypot(p.vx,p.vy),max=p.maxSpeed||1900;
       if(sp>max){p.vx*=max/sp;p.vy*=max/sp}
-      p.trail.push({x:p.x,y:p.y,life:0.9});
+      mfxSmokeTrail(b,p,dt);
     }
     var px0=p.x,py0=p.y;
     p.x+=p.vx*dt;p.y+=p.vy*dt;
-    p.trail.forEach(function(t){t.life-=dt});
-    p.trail=p.trail.filter(function(t){return t.life>0});
     if(p.target.alive){
       /* 线段-点距离判定：高速弹道单帧步长大，防穿过目标不命中 */
       var sx2=p.x-px0,sy2=p.y-py0,seg2=sx2*sx2+sy2*sy2||1;
@@ -3818,11 +3982,7 @@ function updateBattle(dt){
     if(!p.target.alive)return false;
     return p.x>-12000&&p.x<13280&&p.y>-12000&&p.y<12720;
   });
-  b.particles=b.particles.filter(function(p){
-    p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=0.96;p.vy*=0.96;
-    p.h=(p.h||0)+(p.vh||0)*dt;p.vh=(p.vh||0)*0.94;
-    return p.life>0;
-  });
+  mfxUpdateParticles(b,dt);
   b.floaters=b.floaters.filter(function(f){f.life-=dt;f.y-=34*dt;return f.life>0});
   b.beams=b.beams.filter(function(x){x.life-=dt;return x.life>0});
   if(!aliveUnits("enemy").length)finishBattle(true);
@@ -3925,6 +4085,28 @@ $("retreatBtn").addEventListener("click",function(){
   var b=state.battle;
   if(b&&b.running)finishBattle(false,true);
 });
+
+/* ================= 显示血条开关 =================
+   默认开；偏好存 localStorage（weiyang_show_hpbar），加载时恢复，
+   localStorage 不可用时静默降级为默认开。关闭后 #battlePanel 挂
+   .hide-hpbar 隐藏 3D 标签的血条/护盾条，2D 血条由 hpBarVisible()
+   跳过绘制；舰名、选中/锁定描边与单舰/操控面板信息保留。 */
+var showHpBarState=true;
+function hpBarVisible(){return showHpBarState}
+(function initHpBarToggle(){
+  var cb=$("showHpBar"),panel=$("battlePanel");
+  if(!cb||!panel)return;
+  var saved=null;
+  try{saved=window.localStorage.getItem("weiyang_show_hpbar")}catch(e){saved=null}
+  showHpBarState=saved===null?true:saved!=="0";
+  cb.checked=showHpBarState;
+  panel.classList.toggle("hide-hpbar",!showHpBarState);
+  cb.addEventListener("change",function(){
+    showHpBarState=!!cb.checked;
+    panel.classList.toggle("hide-hpbar",!showHpBarState);
+    try{window.localStorage.setItem("weiyang_show_hpbar",showHpBarState?"1":"0")}catch(e){}
+  });
+})();
 
 /* ================= 战斗全屏 + 第三人称操控（helm） =================
    一键全屏：战斗面板 requestFullscreen + 横屏锁定尝试，退出恢复；
@@ -5064,15 +5246,17 @@ function drawBattle(now){
       ctx.fillStyle="rgba(255,180,90,"+(u.flash*2.2)+")";
       ctx.beginPath();ctx.ellipse(u.x,u.y,hullDef(u.hull).draw*0.34,34,0,0,7);ctx.fill();
     }
-    /* 血条 */
+    /* 血条（关闭显示血条时不绘制，舰名保留） */
     var bw=Math.max(104,hullDef(u.hull).draw*0.58),bx=u.x-bw/2,by=u.y-72;
-    ctx.fillStyle="rgba(6,12,18,.72)";ctx.fillRect(bx-2,by-2,bw+4,13);
-    ctx.fillStyle="#3a2a28";ctx.fillRect(bx,by,bw,4);
-    ctx.fillStyle=u.side==="player"?"#2e9e6b":"#c93a32";
-    ctx.fillRect(bx,by,bw*Math.max(0,u.hp/u.maxHp),4);
-    if(u.maxShield>0){
-      ctx.fillStyle="#1d3442";ctx.fillRect(bx,by+5,bw,4);
-      ctx.fillStyle="#25a7c9";ctx.fillRect(bx,by+5,bw*Math.max(0,u.shield/u.maxShield),4);
+    if(hpBarVisible()){
+      ctx.fillStyle="rgba(6,12,18,.72)";ctx.fillRect(bx-2,by-2,bw+4,13);
+      ctx.fillStyle="#3a2a28";ctx.fillRect(bx,by,bw,4);
+      ctx.fillStyle=u.side==="player"?"#2e9e6b":"#c93a32";
+      ctx.fillRect(bx,by,bw*Math.max(0,u.hp/u.maxHp),4);
+      if(u.maxShield>0){
+        ctx.fillStyle="#1d3442";ctx.fillRect(bx,by+5,bw,4);
+        ctx.fillStyle="#25a7c9";ctx.fillRect(bx,by+5,bw*Math.max(0,u.shield/u.maxShield),4);
+      }
     }
     ctx.fillStyle=u.side==="player"?"#dbe7ef":"#f0c9c2";
     ctx.font="700 19px 'Noto Sans SC',sans-serif";ctx.textAlign="center";
@@ -5081,15 +5265,24 @@ function drawBattle(now){
   /* 弹道 */
   b.projectiles.forEach(function(p){
     if(p.kind==="missile"){
-      p.trail.forEach(function(t){
-        ctx.fillStyle="rgba(200,215,225,"+(t.life*0.55)+")";
-        ctx.beginPath();ctx.arc(t.x,t.y,4.5-t.life*5,0,7);ctx.fill();
-      });
+      /* 烟迹走粒子池(见 mfxSmokeTrail); 本体双层尾焰随速度拉伸, 敌我分色 */
       var ang=Math.atan2(p.vy,p.vx);
+      var msp=Math.hypot(p.vx,p.vy);
+      var stretch=Math.max(0.55,Math.min(1.55,msp/1350))
+        *(1+0.10*Math.sin(now*0.045+p.x*0.01));
+      var player=p.side==="player";
       ctx.save();ctx.translate(p.x,p.y);ctx.rotate(ang);
-      ctx.fillStyle="#e8eff4";ctx.fillRect(-7,-2.4,13,4.8);
-      ctx.fillStyle="#e85d26";ctx.beginPath();ctx.moveTo(6,-2.4);ctx.lineTo(11,0);ctx.lineTo(6,2.4);ctx.closePath();ctx.fill();
-      ctx.fillStyle="rgba(255,170,80,.9)";ctx.beginPath();ctx.moveTo(-7,-2);ctx.lineTo(-14,0);ctx.lineTo(-7,2);ctx.closePath();ctx.fill();
+      ctx.fillStyle=player?"rgba(64,170,255,.55)":"rgba(255,110,40,.60)"; /* 外焰 */
+      ctx.beginPath();ctx.moveTo(-7,-3.4);ctx.lineTo(-7-17*stretch,0);
+      ctx.lineTo(-7,3.4);ctx.closePath();ctx.fill();
+      ctx.fillStyle=player?"rgba(220,245,255,.95)":"rgba(255,214,150,.95)"; /* 亮芯 */
+      ctx.beginPath();ctx.moveTo(-7,-1.7);ctx.lineTo(-7-10*stretch,0);
+      ctx.lineTo(-7,1.7);ctx.closePath();ctx.fill();
+      ctx.fillStyle=player?"#e8f2f8":"#e8d8cc";ctx.fillRect(-7,-2.4,13,4.8);
+      ctx.fillStyle=player?"#9fe2ff":"#ff8a3d";
+      ctx.beginPath();ctx.moveTo(6,-2.4);ctx.lineTo(11,0);ctx.lineTo(6,2.4);ctx.closePath();ctx.fill();
+      ctx.fillStyle=player?"rgba(160,225,255,.95)":"rgba(255,170,80,.95)"; /* 头部亮点 */
+      ctx.beginPath();ctx.arc(10,0,3.4,0,7);ctx.fill();
       ctx.restore();
     }else{
       var a2=Math.atan2(p.vy,p.vx),len=p.kind==="drone"?13:20;
@@ -5102,10 +5295,17 @@ function drawBattle(now){
       ctx.globalAlpha=1;
     }
   });
-  b.particles.forEach(function(p){
-    ctx.globalAlpha=Math.max(0,p.life/p.max);
-    ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,7);ctx.fill();
-  });
+  if(b.mfxPool)for(var mpi=0;mpi<b.mfxPool.length;mpi++){
+    var mp=b.mfxPool[mpi];
+    if(mp.life<=0)continue;
+    var mf=1-mp.life/mp.max; /* 年龄比 0->1 */
+    ctx.globalCompositeOperation=mp.kind>=2?"lighter":"source-over";
+    ctx.globalAlpha=Math.max(0,mp.alpha*(mp.kind===1
+      ?(1-mf)*(0.35+0.65*Math.min(1,mf*4)):(1-mf*mf)));
+    ctx.fillStyle=mp.color;ctx.beginPath();
+    ctx.arc(mp.x,mp.y,mp.size*(1+mp.grow*mf),0,7);ctx.fill();
+  }
+  ctx.globalCompositeOperation="source-over";
   ctx.globalAlpha=1;
   b.floaters.forEach(function(f){
     ctx.globalAlpha=Math.min(1,f.life*1.6);
@@ -7562,15 +7762,37 @@ function buildPools3D(){
     mesh.scale.set(13,1.2,1.2);mesh.visible=false;battleGroup.add(mesh);
     battlePools.drones.push(mesh);
   }
+  /* 导弹敌我材质(共享, 按 side 切换): 玩家冷蓝白 / 敌方暖橙 */
+  function mfxMat(color,opacity){
+    return new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:opacity,
+      blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+  }
+  function mfxHeadMat(color){
+    return new THREE.SpriteMaterial({map:GEO3D.dot,color:color,transparent:true,
+      opacity:0.95,blending:THREE.AdditiveBlending,depthWrite:false});
+  }
+  battlePools.missileMats={
+    player:{outer:mfxMat(0x2f9fe8,0.42),inner:mfxMat(0xbfe9ff,0.85),
+      tip:mfxMat(0x9fe2ff,0.95),head:mfxHeadMat(0xa8e4ff)},
+    enemy:{outer:mfxMat(0xff6a26,0.48),inner:mfxMat(0xffd696,0.90),
+      tip:mfxMat(0xff8a3d,0.95),head:mfxHeadMat(0xffb35c)}};
   for(i=0;i<84;i++){
     var mg=new THREE.Group();
     var body=new THREE.Mesh(GEO3D.cyl,MAT3D.ally.hull);
     body.scale.set(2.6,14,2.6);body.rotation.z=Math.PI/2;mg.add(body);
-    var tip=new THREE.Mesh(GEO3D.cone,MAT3D.ally.accent);
+    var tip=new THREE.Mesh(GEO3D.cone,battlePools.missileMats.player.tip);
     tip.scale.set(2.6,5.5,2.6);tip.rotation.z=-Math.PI/2;tip.position.x=9.5;mg.add(tip);
-    var flame=new THREE.Sprite(new THREE.SpriteMaterial({map:GEO3D.dot,color:0xffb35c,
-      transparent:true,opacity:0.95,blending:THREE.AdditiveBlending,depthWrite:false}));
-    flame.scale.set(14,14,1);flame.position.x=-10;mg.add(flame);
+    /* 双层尾焰锥(锥尖朝 -X): 长度在渲染时随速度拉伸, 精灵做不到定向拉伸故用锥体 */
+    var flameOuter=new THREE.Mesh(GEO3D.cone,battlePools.missileMats.player.outer);
+    flameOuter.rotation.z=Math.PI/2;flameOuter.renderOrder=8;
+    flameOuter.frustumCulled=false;mg.add(flameOuter);
+    var flameInner=new THREE.Mesh(GEO3D.cone,battlePools.missileMats.player.inner);
+    flameInner.rotation.z=Math.PI/2;flameInner.renderOrder=9;
+    flameInner.frustumCulled=false;mg.add(flameInner);
+    var head=new THREE.Sprite(battlePools.missileMats.player.head);
+    head.scale.set(9.5,9.5,1);head.position.x=11;head.renderOrder=10;mg.add(head);
+    mg.userData={body:body,tip:tip,flameOuter:flameOuter,flameInner:flameInner,
+      head:head,mfxSide:null};
     mg.visible=false;battleGroup.add(mg);
     battlePools.missiles.push(mg);
   }
@@ -7582,26 +7804,35 @@ function buildPools3D(){
     line.visible=false;line.frustumCulled=false;battleGroup.add(line);
     battlePools.beams.push(line);
   }
-  for(i=0;i<20;i++){
+  for(i=0;i<36;i++){ /* 发射/命中闪光共用, 扩容防满编时互相挤掉 */
     var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:GEO3D.dot,color:0xffc98a,
       transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
     sp.visible=false;battleGroup.add(sp);
     battlePools.flashes.push({sprite:sp,life:0,max:1,size:4});
   }
 }
-function spawnFlash3D(x,y,z,size,color){
+/* life/light/prio 可选(旧调用=舰船击毁闪光, 行为不变);
+   池满时 prio>0(命中/击毁)抢最旧槽, prio=0(发射)直接放弃不抢。 */
+function spawnFlash3D(x,y,z,size,color,life,light,prio){
   if(!battlePools)return;
+  var slot=null,oldest=null;
   for(var i=0;i<battlePools.flashes.length;i++){
     var f=battlePools.flashes[i];
-    if(f.life<=0){
-      f.life=f.max=0.55;f.size=size;
-      f.sprite.position.set(x,y,z);
-      f.sprite.material.color.set(color||0xffc98a);
-      f.sprite.visible=true;
-      battleFlashLight.position.set(x,y+18,z);
-      battleFlashLight.intensity=32000;
-      return;
-    }
+    if(f.life<=0){slot=f;break}
+    if(!oldest||f.life/f.max<oldest.life/oldest.max)oldest=f;
+  }
+  if(!slot){
+    if(!(prio>0))return;
+    slot=oldest;
+  }
+  slot.life=slot.max=life||0.55;slot.size=size;
+  slot.sprite.position.set(x,y,z);
+  slot.sprite.material.color.set(color||0xffc98a);
+  slot.sprite.visible=true;
+  if(battleFlashLight&&(light===undefined||light>0)){
+    battleFlashLight.position.set(x,y+18,z);
+    battleFlashLight.intensity=Math.max(battleFlashLight.intensity,
+      light===undefined?32000:light);
   }
 }
 /* 远景敌我识别色带：s 系冷蓝 / f 系暖橙各一套，沿两舷上沿三段断续
@@ -7999,7 +8230,30 @@ function renderBattle3D(now,dt){
       mesh.scale.set(13*tracerMul*(p.phase==="return"?0.82:1),
         1.2*Math.sqrt(tracerMul),1.2*Math.sqrt(tracerMul));
     }
-    else mesh.scale.setScalar(Math.min(3.5,tracerMul));
+    else{
+      mesh.scale.setScalar(Math.min(3.5,tracerMul));
+      var ud=mesh.userData;
+      var mm=battlePools.missileMats[p.side==="player"?"player":"enemy"];
+      if(ud.mfxSide!==p.side){
+        ud.mfxSide=p.side;
+        ud.body.material=p.side==="player"?MAT3D.ally.hull:MAT3D.enemy.hull;
+        ud.tip.material=mm.tip;ud.flameOuter.material=mm.outer;
+        ud.flameInner.material=mm.inner;ud.head.material=mm.head;
+      }
+      var msp=Math.hypot(p.vx,p.vy);
+      var stretch=Math.max(0.55,Math.min(1.55,msp/1350));
+      var flickAmp=REDUCED_MOTION?0.3:1;
+      var flick=1+flickAmp*(0.13*Math.sin(t*43+idx*2.39)
+        +0.06*Math.sin(t*97+idx*5.1));
+      var flen=(19+25*stretch)*flick; /* 外焰随速度拉伸 */
+      ud.flameOuter.scale.set(5.6,flen,5.6);
+      ud.flameOuter.position.x=-6.5-flen/2;
+      var ilen=flen*0.62; /* 亮芯短而细 */
+      ud.flameInner.scale.set(2.9,ilen,2.9);
+      ud.flameInner.position.x=-6.5-ilen/2;
+      var hs=9.5*(1+0.16*flickAmp*Math.sin(t*31+idx*3.7));
+      ud.head.scale.set(hs,hs,1); /* 头部亮点脉冲, 远景可读 */
+    }
   });
   /* 维修光束 */
   battlePools.beams.forEach(function(l){l.visible=false});
@@ -8021,27 +8275,35 @@ function renderBattle3D(now,dt){
     beamPulses.push({x:beam.x1+(beam.x2-beam.x1)*tri,y:beam.y1+(beam.y2-beam.y1)*tri,
       alt:(beam.alt1||0)+((beam.alt2||0)-(beam.alt1||0))*tri,bright:k<0.5?1.6:0.7});
   });
-  /* 粒子 + 导弹尾迹 */
+  /* 粒子池写入: RGB 入池时已解析, 这里直写不 new THREE.Color;
+     先爆发/火球/闪光后烟迹, 缓冲紧张时烟先截断。池总量封顶<=2400<MAX_PARTICLES。 */
   var pi=0;
-  function pushParticle(x,y,z,colorHex,bright){
+  function pushParticleRGB(x,y,z,r,g,bl,bright){
     if(pi>=MAX_PARTICLES)return;
     particlePos[pi*3]=x;particlePos[pi*3+1]=y;particlePos[pi*3+2]=z;
-    var c=new THREE.Color(colorHex);
-    particleCol[pi*3]=c.r*bright;particleCol[pi*3+1]=c.g*bright;particleCol[pi*3+2]=c.b*bright;
+    particleCol[pi*3]=r*bright;particleCol[pi*3+1]=g*bright;
+    particleCol[pi*3+2]=bl*bright;
     pi++;
   }
-  b.particles.forEach(function(p){
-    pushParticle((p.x-640)/MAP_DIV,8+(p.h||0)*13,(p.y-360)/MAP_DIV,p.color,
-      Math.max(0.12,Math.min(1,p.life/p.max)));
-  });
+  if(b.mfxPool){
+    for(var pass=0;pass<2;pass++)
+      for(var qi=0;qi<b.mfxPool.length;qi++){
+        var qp=b.mfxPool[qi];
+        if(qp.life<=0)continue;
+        if(pass===0&&qp.kind===1)continue;
+        if(pass===1&&qp.kind!==1)continue;
+        var qf=qp.life/qp.max;
+        var qb=qp.kind===1?0.30*qf*(0.35+0.65*Math.min(1,(1-qf)*4))
+          :qp.kind===3?2.3*qf
+          :qp.kind===2?1.55*qf
+          :1.25*Math.max(0.12,qf);
+        pushParticleRGB((qp.x-640)/MAP_DIV,(qp.alt||0)+6,(qp.y-360)/MAP_DIV,
+          qp.cr,qp.cg,qp.cb,qb);
+      }
+  }
   beamPulses.forEach(function(bp){
-    pushParticle((bp.x-640)/MAP_DIV,(bp.alt||0)+8,(bp.y-360)/MAP_DIV,"#7fd6ae",bp.bright);
-  });
-  b.projectiles.forEach(function(p){
-    if(p.kind!=="missile")return;
-    p.trail.forEach(function(tr){
-      pushParticle((tr.x-640)/MAP_DIV,13,(tr.y-360)/MAP_DIV,"#a9bfce",tr.life*0.8);
-    });
+    pushParticleRGB((bp.x-640)/MAP_DIV,(bp.alt||0)+8,(bp.y-360)/MAP_DIV,
+      0.50,0.84,0.68,bp.bright);
   });
   particleGeo.setDrawRange(0,pi);
   particleGeo.getAttribute("position").needsUpdate=true;
