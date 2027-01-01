@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>未央舰队 Demo</title>
-<meta name="weiyang-build" content="20270101-112040-7713af80"><!-- weiyang-build:20270101-112040-7713af80 -->
+<meta name="weiyang-build" content="20270101-135514-5f01d76b"><!-- weiyang-build:20270101-135514-5f01d76b -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -222,6 +222,9 @@ img.icon-comp{transform:scale(1.32)}
   color:#a9bfce;font-size:14px;line-height:1.8;background:rgba(8,12,18,.6);padding:16px;
 }
 .p3d-loading b{color:var(--ui-accent-hi)}
+.model-load-bar{position:absolute;left:50%;bottom:48px;transform:translateX(-50%);z-index:6;max-width:92%;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(5,10,17,.88);border:1px solid var(--ui-line);color:#dbe7ef;font-size:12.5px;line-height:1.5;padding:7px 12px;text-align:center}
+.model-load-bar[hidden]{display:none}
+.model-load-bar button{border:1px solid var(--ui-line);background:rgba(16,22,31,.9);color:#dbe7ef;font-size:12.5px;font-weight:700;padding:0 11px;min-height:30px;cursor:pointer}
 .preview-bar{
   display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;
   border-top:1px solid var(--ui-line-soft);background:rgba(16,22,31,.65);
@@ -1365,6 +1368,7 @@ body.battle-immersive-on{overflow:hidden}
               <button data-cam="stern">舰尾引擎</button>
             </div>
             <div class="p3d-loading" id="p3dLoading"><div>正在调入舰体模型…<br><b id="p3dLoadPct">0%</b></div></div>
+            <div class="model-load-bar" id="modelLoadBar" hidden></div>
           </div>
           <div class="preview-bar">
             <div class="name-input">
@@ -1548,7 +1552,7 @@ body.battle-immersive-on{overflow:hidden}
   </section>
 </div>
 <div id="toast" role="status"></div>
-<script src="assets/models/asset16.js?v=20270101-112040-7713af80"></script>
+<script src="assets/models/asset16.js?v=20270101-135514-5f01d76b"></script>
 <script>
 "use strict";
 /* ================= 测试模式 =================
@@ -2664,7 +2668,7 @@ function renderEditor(refreshHulls){
   }).join("");
   $("moduleChips").innerHTML=chips||'<span class="chip empty">尚未装配模块——裸舰体火力很弱</span>';
   $("p3dCode").textContent=ed.code+" · "+hullDef(ed.hull).name;
-  $("p3dModel").textContent=(hullDef(ed.hull).model||"")+(ed.hull==="industrial"?" · 自有未央工业舰 750 米（船厂 LOD0）":(ENEMY_HULLS[ed.hull]?" · 旧帝国 f 系自建舰":" · 未央 s 系自建舰"));
+  $("p3dModel").textContent=(hullDef(ed.hull).model||"")+(ed.hull==="industrial"?" · 自有未央工业舰 750 米（船厂 LOD0 高模懒加载 · 战斗 lite）":(MODEL_FULL_FILES[ed.hull]?" · 未央 s 系自建舰（船厂高模懒加载 · 战斗 lite）":(ENEMY_HULLS[ed.hull]?" · 旧帝国 f 系自建舰":" · 未央 s 系自建舰")));
   $("p3dPower").textContent=s.power;
   $("p3dLen").textContent="全长 "+hullDef(ed.hull).len+" m · 拖动旋转 · 滚轮/双指缩放";
   updatePreviewShip();
@@ -5386,8 +5390,8 @@ function animate(now){
 /* ================= 3D 引擎（Three.js + 自建舰模型） =================
    舰体：28 艘自建舰（22 型未央玩家舰含扩充新增 14 型与 750 米自有
    未央工业舰 + 旧帝国 f 系 6 艘），lite GLB（_newstyle/_expand1 新路径防缓存）；
-   工业舰船厂预览用 LOD0 高模、
-   战斗用 lite。朝向：舰首统一 glTF +Z（flipYaw=0），加载时
+   大舰（航母/战巡/巡洋 9 型）与工业舰船厂预览懒加载高模
+   （MODEL_FULL_FILES）、战斗用 lite。朝向：舰首统一 glTF +Z（flipYaw=0），加载时
    wrap.rotation.y=+π/2 把舰首转到装配空间 +X、舰尾 -X；战斗整船
    yaw 玩家 0 / 敌方 π，舰首相对。比例：按包围盒长轴等比归一化本地
    舰长 10，世界 1 单位 = 10 米，不做任何轴向拉长。原生材质/贴图/
@@ -5402,7 +5406,7 @@ function animate(now){
 var MODEL_FILES = {
   corvette:"assets/models/corvette.glb", frigate:"assets/models/frigate.glb",
   destroyer:"assets/models/destroyer.glb", cruiser:"assets/models/cruiser.glb",
-  industrial:"assets/models/industrial.glb", industrial_lod0:"assets/models/industrial_lod0.glb",
+  industrial:"assets/models/own_s_industrial.glb", industrial_lod0:"assets/models/industrial_lod0.glb",
   carrier:"assets/models/carrier.glb",
   carrier2:"assets/models/carrier2.glb",
   battlecruiser:"assets/models/battlecruiser.glb",
@@ -5412,7 +5416,7 @@ var MODEL_FILES = {
   frigate4:"assets/models/frigate4.glb",
   destroyer2:"assets/models/destroyer2.glb", destroyer3:"assets/models/destroyer3.glb",
   destroyer4:"assets/models/destroyer4.glb",
-  cruiser2:"assets/models/cruiser2.glb", cruiser3:"assets/models/cruiser3.glb",
+  cruiser2:"assets/models/cruiser2.glb", cruiser3:"assets/models/own_s_cruiser3_expand1.glb",
   cruiser4:"assets/models/cruiser4.glb",
   carrier3:"assets/models/carrier3.glb",
   battlecruiser2:"assets/models/battlecruiser2.glb",
@@ -5420,6 +5424,37 @@ var MODEL_FILES = {
   e_destroyer:"assets/models/e_destroyer.glb", e_cruiser:"assets/models/e_cruiser.glb",
   e_battlecruiser:"assets/models/e_battlecruiser.glb", e_battleship:"assets/models/e_battleship.glb"
 };
+/* 大舰高模（集成组L）：9 艘合并高模（prim<40、3.6–7MB）+ 工业舰 LOD0。
+   只注册在此表、绝不进 MODEL_FILES——初始 47 队列零高模请求；船厂点开
+   对应大舰才懒加载（ensureFullPreview，复用队列/超时/重试），到达前预览
+   用 lite、到达后自动切换，战斗恒用 lite（远距 LOD）。移动端同样允许
+   单舰预览高模，靠模板缓存上限 2 艘 LRU 淘汰释放几何/纹理控内存。
+   模板键：<hull>_full，工业舰沿用既有 industrial_lod0。 */
+var MODEL_FULL_FILES={
+  industrial:"assets/models/industrial_lod0.glb",
+  carrier:"assets/models/own_s_carrier_full.glb",
+  carrier2:"assets/models/own_s_carrier2_full.glb",
+  carrier3:"assets/models/own_s_carrier3_full.glb",
+  battlecruiser:"assets/models/own_s_battlecruiser_full.glb",
+  battlecruiser2:"assets/models/own_s_battlecruiser2_full.glb",
+  cruiser:"assets/models/own_s_cruiser_full.glb",
+  cruiser2:"assets/models/own_s_cruiser2_full.glb",
+  cruiser3:"assets/models/own_s_cruiser3_full.glb",
+  cruiser4:"assets/models/own_s_cruiser4_full.glb"
+};
+function fullTemplateKey(hull){
+  if(!MODEL_FULL_FILES[hull])return null;
+  return hull==="industrial"?"industrial_lod0":hull+"_full";
+}
+function fullHullOfKey(key){
+  if(key==="industrial_lod0")return "industrial";
+  if(/_full$/.test(key)){
+    var base=key.slice(0,-5);
+    if(MODEL_FULL_FILES[base])return base;
+  }
+  return null;
+}
+function isFullTemplateKey(key){return !!fullHullOfKey(key)}
 /* 自建舰集合：原生材质保留 + 抑制程序化双挂件（14 艘全自建） */
 var OWN_SHIPS = {corvette:1,corvette2:1,corvette3:1,corvette4:1,frigate:1,frigate2:1,frigate3:1,frigate4:1,
   destroyer:1,destroyer2:1,destroyer3:1,destroyer4:1,cruiser:1,cruiser2:1,cruiser3:1,cruiser4:1,
@@ -5430,8 +5465,8 @@ var WEAPON_FILES = {
   missileM:"assets/models/missileM.glb", missileH:"assets/models/missileH.glb",
   torpedo:"assets/models/torpedo.glb",
   /* 旧帝国 f 系武器：无导弹，激光 + 鱼雷 + 炸弹架 */
-  fGun:"assets/models/fGun.glb", fLon:"assets/models/fLon.glb",
-  fLonTurret:"assets/models/fLonTurret.glb",
+  fGun:"assets/models/fGun.glb", fLon:"assets/models/f_lon_x_01.glb",
+  fLonTurret:"assets/models/f_turreted_lon_x_02.glb",
   fTorpedo:"assets/models/fTorpedo.glb", fBomb:"assets/models/fBomb.glb"
 };
 /* 非武器模块件：仓库货箱（舷侧箱排）、护盾组合件。
@@ -5510,98 +5545,538 @@ function cyl3(mat,r,len,x,y,z,parent,axis){
   return m;
 }
 
-/* ---------- 模型加载 ---------- */
+/* ---------- 模型加载治理（修复组G） ----------
+   原实现 48 个 GLB 全并发、无超时重试、失败吞掉、全有全无
+   modelsReady，占位/缺挂件中间态还会污染 deck/side/shield/
+   shipTemplate 缓存永不失效。治理后：
+   - 并发限流 3，当前预览舰优先（切舰重排队列），武器/模块件
+     次之补齐当前预览挂件，其余玩家舰、敌舰依次排后；
+   - 单模型单次尝试超时 25s，失败/超时重试 2 次（共 3 次）；
+   - 单个相关模型到达即刷新预览（80ms 内到达的合并一次重建）；
+   - 失败名单进预览区状态条 UI，可手动重试；modelsReady 改为
+     初始模型全部落定（成功或最终失败），不再全有全无；
+   - 新模型到达清 shipTemplateCache 与该舰贴合缓存，就绪时再
+     wholesale 清 deck/shield/shipTemplate（兜底结果另有
+     不入缓存守卫，见 deckFootprint3D/sideAt3D/hullShieldProfile）；
+   - 大舰高模（9 型 *_full + 工业舰 LOD0）不进初始 47 队列，
+     船厂点开对应大舰才懒加载（ensureFullPreview），到达前预览
+     用 lite、到达后自动切换，战斗恒用 lite；移动端也允许单舰
+     预览高模，模板缓存上限 2 艘，超限 LRU 淘汰并 dispose
+     几何/纹理/材质与该舰贴合缓存（当前预览舰永不淘汰）；
+   - 归一化包围盒：工业舰为 KHR_mesh_quantization（int16
+     normalized 位置 + 节点变换反量化），Box3.setFromObject
+     CPU 侧读原始整数会把 dims 测错（W 0.12 vs 真实 3.36）；
+     加载时去量化位置属性后逐顶点 × matrixWorld 求真实 AABB
+     （旧 geometry boundingBox 角点法对旋转节点会把空角撑进盒：
+     护卫 I 宽测成 80.0m、真值 49.2m，护卫 III 123.4 vs 53.3，
+     驱逐 I 高 90.2 vs 56.6），并做有限性校验。逐顶点为扁平
+     数组单遍循环（无逐顶点分配），初始 47 件合计约 160 万
+     顶点、单艘高模至多约 43 万，分散在各模型到达回调里。 */
+var MODEL_LOAD_CONCURRENCY=3;
+var MODEL_LOAD_TIMEOUT_MS=25000;
+var MODEL_LOAD_RETRIES=2;
+var modelLoadQueue=[],modelLoadActive=0,modelLoadSeq=0;
+var modelLoadInitialTotal=0,modelLoadInitialPending=0,modelLoadSucceeded=0;
+var modelLoadState={},modelLoadFailed={}; /* id -> queued|loading|done|failed / 失败任务 */
+var FULL_TEMPLATE_CACHE_MAX=2; /* 高模模板驻留上限（含工业 LOD0），移动端同此 */
+var fullTemplateUse={},fullTemplateUseSeq=0; /* 模板键 -> 最近点开序号（LRU） */
+var modelPreviewRefreshTimer=null,modelLoadStarted=false;
+var MODEL_PART_LABELS={gunL:"主炮（大）",gunS:"主炮（小）",missileM:"导弹（中）",
+  missileH:"导弹（重）",torpedo:"鱼雷",fGun:"旧帝国主炮",fLon:"旧帝国激光炮",
+  fLonTurret:"旧帝国激光炮塔",fTorpedo:"旧帝国鱼雷",fBomb:"旧帝国炸弹架",
+  cargoS:"货舱（小）",cargoM:"货舱（中）",cargoL:"货舱（大）",cargoXL:"货舱（特大）",
+  shieldCore:"护盾核心",shieldCabin:"护盾发生器舱",shieldFin:"护盾鳍阵",
+  shieldDome:"护盾穹顶",shieldDomeF:"旧帝国护盾穹顶"};
+function isMobilePreview(){
+  return (typeof IS_MOBILE!=="undefined")?IS_MOBILE
+    :Math.min(window.innerWidth,window.innerHeight)<760;
+}
+function modelTaskLabel(kind,key){
+  var fh=fullHullOfKey(key);
+  if(fh){var fd=hullDef(fh);
+    return (fd?fd.name:fh)+(fh==="industrial"?" LOD0 高模":"高模")}
+  if(kind==="hull"){var d=hullDef(key);return d?d.name:key}
+  return MODEL_PART_LABELS[key]||key;
+}
+function modelTaskPriority(kind,key){
+  var ed=(typeof state!=="undefined"&&state)?state.editor:null;
+  if(ed&&kind==="hull"&&(key===ed.hull
+     ||key===fullTemplateKey(ed.hull)))return 0;
+  if(kind!=="hull")return 1; /* 武器/模块件小，先补齐当前预览舰挂件 */
+  return ENEMY_HULLS[key]?3:2;
+}
+function enqueueModel(kind,key,url,initial,countTotal){
+  var id=kind+":"+key,st=modelLoadState[id];
+  if(st==="queued"||st==="loading"||st==="done")return null;
+  var task={id:id,kind:kind,key:key,url:url,initial:!!initial,attempt:0,
+    seq:modelLoadSeq++,priority:modelTaskPriority(kind,key),
+    label:modelTaskLabel(kind,key),slotHeld:false};
+  modelLoadState[id]="queued";
+  delete modelLoadFailed[id];
+  modelLoadQueue.push(task);
+  if(task.initial){
+    modelLoadInitialPending++;
+    if(countTotal)modelLoadInitialTotal++;
+  }
+  return task;
+}
+function sortModelQueue(){
+  modelLoadQueue.sort(function(a,b){
+    return a.priority-b.priority||a.seq-b.seq;
+  });
+}
+function prioritizePreviewModels(){
+  modelLoadQueue.forEach(function(t){
+    t.priority=modelTaskPriority(t.kind,t.key);
+  });
+  sortModelQueue();
+}
+function pumpModelQueue(){
+  sortModelQueue();
+  while(modelLoadActive<MODEL_LOAD_CONCURRENCY&&modelLoadQueue.length){
+    var task=modelLoadQueue.shift();
+    task.slotHeld=true;
+    modelLoadActive++;
+    modelLoadState[task.id]="loading";
+    attemptModelLoad(task);
+  }
+  updateModelLoadUI();
+}
+function releaseModelSlot(task){
+  if(task.slotHeld){task.slotHeld=false;modelLoadActive--}
+}
+function attemptModelLoad(task){
+  task.attempt++;
+  var attemptNo=task.attempt,settled=false;
+  var timer=setTimeout(function(){
+    if(settled)return;
+    settled=true;
+    failModelAttempt(task,attemptNo,
+      new Error("加载超时（"+(MODEL_LOAD_TIMEOUT_MS/1000)+"s）"));
+  },MODEL_LOAD_TIMEOUT_MS);
+  function onOk(gltf){
+    if(modelLoadState[task.id]==="done")return;
+    /* 本次尝试已超时但旧请求迟到成功：仍采用，避免白等重试；
+       重试定时器/在途尝试会因 done 状态自动作废。 */
+    settled=true;
+    clearTimeout(timer);
+    try{processModel(task,gltf)}
+    catch(e){
+      if(attemptNo===task.attempt)failModelAttempt(task,attemptNo,e);
+      return;
+    }
+    succeedModel(task);
+  }
+  function onErr(err){
+    if(settled)return; /* 已按超时处理，旧请求报错不重复消耗重试 */
+    settled=true;
+    clearTimeout(timer);
+    failModelAttempt(task,attemptNo,err);
+  }
+  try{new THREE.GLTFLoader().load(task.url,onOk,undefined,onErr)}
+  catch(e){onErr(e)}
+}
+/* KHR_mesh_quantization 去量化：POSITION 为 normalized 整数时，
+   GPU 渲染会自动反量化，但 CPU 侧 attribute.getX/Box3 读到的是
+   原始整数（工业舰 dims 因此测成 W=0.12，真实约 3.36），射线
+   代理/装甲采样/护盾剖面同样中招。加载时一次性把 normalized
+   整数位置转 Float32 反量化值（节点 scale/translation 不变，
+   渲染结果不变），下游所有 CPU 读位置处一并恢复正确。
+   非量化模型（其余 46 个）位置本就是 float，此函数为 no-op。 */
+function dequantizePositions(scene){
+  scene.traverse(function(o){
+    if(!o.isMesh||!o.geometry)return;
+    var geo=o.geometry;
+    var attrs=[geo.attributes.position];
+    if(geo.morphAttributes&&geo.morphAttributes.position)
+      attrs=attrs.concat(geo.morphAttributes.position);
+    attrs.forEach(function(attr,ai){
+      if(!attr||!attr.normalized||!attr.array)return;
+      var arr=attr.array,div=0;
+      if(arr instanceof Int8Array)div=127;
+      else if(arr instanceof Uint8Array||arr instanceof Uint8ClampedArray)div=255;
+      else if(arr instanceof Int16Array)div=32767;
+      else if(arr instanceof Uint16Array)div=65535;
+      else if(arr instanceof Int32Array)div=2147483647;
+      else if(arr instanceof Uint32Array)div=4294967295;
+      if(!div)return; /* float 属性无 normalized 量化，跳过 */
+      var out=new Float32Array(arr.length);
+      for(var i=0;i<arr.length;i++){
+        var v=arr[i]/div;
+        out[i]=v<-1?-1:(v>1?1:v);
+      }
+      var next=new THREE.BufferAttribute(out,attr.itemSize);
+      if(ai===0)geo.setAttribute("position",next);
+      else geo.morphAttributes.position[ai-1]=next;
+    });
+    geo.boundingBox=null;
+    geo.boundingSphere=null;
+  });
+}
+/* 精确包围盒（集成组L）：逐顶点 × matrixWorld 求真实 AABB。
+   旧法 geometry boundingBox 8 角点 × matrixWorld 对旋转节点
+   不成立——本地盒的空角转到世界系会撑大盒（护卫 I 宽 80.0m
+   vs 真值 49.2m、护卫 III 123.4 vs 53.3、驱逐 I 高 90.2 vs
+   56.6，dims/归一化尺度/中心全吃错值）。逐顶点扁平单遍、
+   无逐顶点对象分配；位置已由 dequantizePositions 反量化为
+   Float32，仍对 normalized 属性做防御性除数处理；交错属性
+   （本批资产无）走 getX/Y/Z 慢路径。跳过非有限顶点，全空
+   返回 null。须在 dequantizePositions 之后调用。 */
+function sceneBBox3D(scene){
+  scene.updateMatrixWorld(true);
+  var mnX=Infinity,mnY=Infinity,mnZ=Infinity;
+  var mxX=-Infinity,mxY=-Infinity,mxZ=-Infinity,found=false;
+  scene.traverse(function(o){
+    if(!o.isMesh||!o.geometry||!o.geometry.attributes.position)return;
+    var pos=o.geometry.attributes.position,e=o.matrixWorld.elements;
+    var e0=e[0],e1=e[1],e2=e[2],e4=e[4],e5=e[5],e6=e[6],
+        e8=e[8],e9=e[9],e10=e[10],e12=e[12],e13=e[13],e14=e[14];
+    var i,x,y,z,wx,wy,wz;
+    if(pos.isInterleavedBufferAttribute){
+      for(i=0;i<pos.count;i++){
+        x=pos.getX(i);y=pos.getY(i);z=pos.getZ(i);
+        wx=e0*x+e4*y+e8*z+e12;wy=e1*x+e5*y+e9*z+e13;wz=e2*x+e6*y+e10*z+e14;
+        if(!isFinite(wx)||!isFinite(wy)||!isFinite(wz))continue;
+        if(wx<mnX)mnX=wx;if(wx>mxX)mxX=wx;
+        if(wy<mnY)mnY=wy;if(wy>mxY)mxY=wy;
+        if(wz<mnZ)mnZ=wz;if(wz>mxZ)mxZ=wz;
+        found=true;
+      }
+      return;
+    }
+    var arr=pos.array,div=1;
+    if(pos.normalized){
+      if(arr instanceof Int8Array)div=127;
+      else if(arr instanceof Uint8Array||arr instanceof Uint8ClampedArray)div=255;
+      else if(arr instanceof Int16Array)div=32767;
+      else if(arr instanceof Uint16Array)div=65535;
+      else if(arr instanceof Int32Array)div=2147483647;
+      else if(arr instanceof Uint32Array)div=4294967295;
+    }
+    var step=pos.itemSize||3;
+    for(i=0;i<arr.length;i+=step){
+      x=arr[i]/div;y=arr[i+1]/div;z=arr[i+2]/div;
+      wx=e0*x+e4*y+e8*z+e12;wy=e1*x+e5*y+e9*z+e13;wz=e2*x+e6*y+e10*z+e14;
+      if(!isFinite(wx)||!isFinite(wy)||!isFinite(wz))continue;
+      if(wx<mnX)mnX=wx;if(wx>mxX)mxX=wx;
+      if(wy<mnY)mnY=wy;if(wy>mxY)mxY=wy;
+      if(wz<mnZ)mnZ=wz;if(wz>mxZ)mxZ=wz;
+      found=true;
+    }
+  });
+  if(!found)return null;
+  return new THREE.Box3(new THREE.Vector3(mnX,mnY,mnZ),
+    new THREE.Vector3(mxX,mxY,mxZ));
+}
+function processModel(task,gltf){
+  var scene=gltf.scene;
+  dequantizePositions(scene);
+  var bbox=sceneBBox3D(scene);
+  if(!bbox)throw new Error("模型包围盒为空："+task.label);
+  var size=new THREE.Vector3(),center=new THREE.Vector3();
+  bbox.getSize(size);bbox.getCenter(center);
+  /* 有限性校验：毒 dims 不入模板，抛错走重试/失败名单 */
+  if(!isFinite(size.x)||!isFinite(size.y)||!isFinite(size.z)
+     ||!isFinite(center.x)||!isFinite(center.y)||!isFinite(center.z)
+     ||size.x<=1e-6||size.y<=1e-6||size.z<=1e-6)
+    throw new Error("模型包围盒异常："+task.label
+      +" size="+size.x+","+size.y+","+size.z);
+  var inner=new THREE.Group(),wrap=new THREE.Group();
+  wrap.rotation.y=Math.PI/2; /* 舰首/炮口 glTF +Z -> 装配 +X（flipYaw=0） */
+  if(task.kind==="hull"){
+    /* 按包围盒长轴等比归一化本地舰长 10，绝不轴向拉长（自建舰原生比例） */
+    var s=10/Math.max(size.z,0.001);
+    scene.position.set(-center.x,-center.y,-center.z);
+    inner.add(scene);
+    inner.scale.set(s,s,s);
+    wrap.add(inner);
+    templates3D[task.key]={group:wrap,dims:{L:10,W:size.x*s,H:size.y*s},
+      proxy:raycastProxy(wrap)};
+  }else{
+    /* 原点归一化：底面中心为原点，长轴 Z 转向舰首 +X */
+    scene.position.set(-center.x,-bbox.min.y,-center.z);
+    inner.add(scene);
+    wrap.add(inner);
+    var tpl={group:wrap,size:{L:size.z,W:size.x,H:size.y}};
+    if(task.kind==="weapon")weaponTemplates3D[task.key]=tpl;
+    else moduleTemplates3D[task.key]=tpl;
+  }
+}
+function invalidateModelCaches(task){
+  /* 任一模型到达都可能补齐此前缺挂件的整舰模板，整表作废；
+     战斗模板本就只在 modelsReady 后缓存（见 buildShip3D），
+     此处主要兜手动重试成功后清掉残缺模板。 */
+  if(typeof shipTemplateCache!=="undefined")shipTemplateCache={};
+  if(task.kind!=="hull")return;
+  var prefix=task.key+"|",k;
+  for(k in deckCache3D)if(k.indexOf(prefix)===0)delete deckCache3D[k];
+  if(typeof shieldProfileCache!=="undefined")
+    delete shieldProfileCache[task.key];
+  if(typeof armorSamplerCache!=="undefined")
+    delete armorSamplerCache[task.key];
+  if(typeof armorGeoCache!=="undefined")
+    for(k in armorGeoCache)if(k.indexOf(prefix)===0)delete armorGeoCache[k];
+}
+function modelRelevantToPreview(task){
+  var ed=(typeof state!=="undefined"&&state)?state.editor:null;
+  if(!ed)return false;
+  if(task.kind==="hull")
+    return task.key===ed.hull
+      ||task.key===fullTemplateKey(ed.hull);
+  return !!templates3D[ed.hull]; /* 挂件到达且预览舰体在场才重建 */
+}
+function schedulePreviewRefresh(){
+  if(modelPreviewRefreshTimer)return; /* 80ms 内到达的合并一次重建 */
+  modelPreviewRefreshTimer=setTimeout(function(){
+    modelPreviewRefreshTimer=null;
+    if(typeof previewSig!=="undefined")previewSig="";
+    if(typeof updatePreviewShip==="function")updatePreviewShip();
+  },80);
+}
+function rebuildBattleAfterModels(){
+  if(typeof state!=="undefined"&&state.battle&&state.battle.units
+     &&!state.battle.finished&&typeof buildBattle3D==="function")
+    buildBattle3D();
+}
+function updateModelsReady(){
+  modelsSettled=modelLoadInitialTotal-modelLoadInitialPending;
+  var ready=modelLoadInitialTotal>0&&modelLoadInitialPending<=0;
+  if(ready&&!modelsReady){
+    modelsReady=true;
+    /* 就绪清污染缓存：中间态算出的贴合/剖面/模板一律作废重算
+       （装甲采样/几何只由真实舰体网格构建，不在此列） */
+    deckCache3D={};
+    if(typeof shieldProfileCache!=="undefined")shieldProfileCache={};
+    if(typeof shipTemplateCache!=="undefined")shipTemplateCache={};
+    schedulePreviewRefresh();
+    rebuildBattleAfterModels();
+  }else if(!ready){
+    modelsReady=false;
+  }
+}
+function succeedModel(task){
+  if(modelLoadState[task.id]==="done")return;
+  modelLoadState[task.id]="done";
+  delete modelLoadFailed[task.id];
+  if(task.initial){modelLoadInitialPending--;modelLoadSucceeded++}
+  releaseModelSlot(task);
+  invalidateModelCaches(task);
+  if(isFullTemplateKey(task.key)){
+    try{trimFullTemplateCache()}
+    catch(e){if(window.console)console.error("高模缓存淘汰失败",e)}
+  } /* 淘汰异常不得阻断就绪/刷新/队列推进 */
+  var wasReady=modelsReady;
+  updateModelsReady();
+  if(modelRelevantToPreview(task))schedulePreviewRefresh();
+  /* 就绪后手动重试成功：战斗里残缺的舰体重建补齐（LOD0 不进战斗） */
+  if(wasReady&&task.initial)rebuildBattleAfterModels();
+  updateModelLoadUI();
+  pumpModelQueue();
+}
+function failModelAttempt(task,attemptNo,err){
+  if(modelLoadState[task.id]==="done"||attemptNo!==task.attempt)return;
+  if(window.console)console.error("模型加载失败（第 "+attemptNo+" 次尝试）",
+    task.label,task.url,err);
+  if(attemptNo<=MODEL_LOAD_RETRIES){
+    /* 重试占同一并发槽：实际在途请求数仍受限流约束
+       （超时旧请求可能短暂并行，浏览器同域连接上限兜底） */
+    setTimeout(function(){
+      if(modelLoadState[task.id]==="done"||attemptNo!==task.attempt)return;
+      attemptModelLoad(task);
+    },700*attemptNo);
+    updateModelLoadUI();
+    return;
+  }
+  modelLoadState[task.id]="failed";
+  modelLoadFailed[task.id]=task;
+  if(task.initial)modelLoadInitialPending--;
+  releaseModelSlot(task);
+  updateModelsReady();
+  if(modelRelevantToPreview(task))schedulePreviewRefresh();
+  updateModelLoadUI();
+  pumpModelQueue();
+}
+/* 高模模板淘汰：删模板 + dispose 几何/纹理/材质（按 uuid 去重，
+   模板内共享件只释放一次）+ 清该键贴合缓存（装甲采样器含整舰
+   三角副本、装甲几何含 GPU 缓冲，一并释放）；加载状态清掉，
+   再次点开该舰重新懒加载。被淘汰者必非当前预览舰（trim 保护），
+   战斗恒用 lite 不引用高模模板，故无在场引用被抽走。 */
+function disposeFullTemplate(key){
+  var tpl=templates3D[key];
+  if(!tpl)return;
+  delete templates3D[key];
+  delete modelLoadState["hull:"+key];
+  delete fullTemplateUse[key];
+  var geos={},mats={},texs={};
+  function collectMat(m){
+    if(!m||mats[m.uuid])return;
+    mats[m.uuid]=m;
+    for(var k in m){var v=m[k];if(v&&v.isTexture)texs[v.uuid]=v}
+  }
+  tpl.group.traverse(function(o){
+    if(o.geometry)geos[o.geometry.uuid]=o.geometry;
+    if(o.material){
+      if(Array.isArray(o.material))o.material.forEach(collectMat);
+      else collectMat(o.material);
+    }
+  });
+  if(tpl.proxy&&tpl.proxy.geometry)
+    geos[tpl.proxy.geometry.uuid]=tpl.proxy.geometry;
+  if(tpl.proxy&&tpl.proxy.material)collectMat(tpl.proxy.material);
+  Object.keys(geos).forEach(function(u){geos[u].dispose()});
+  Object.keys(texs).forEach(function(u){texs[u].dispose()});
+  Object.keys(mats).forEach(function(u){mats[u].dispose()});
+  var prefix=key+"|",k;
+  for(k in deckCache3D)if(k.indexOf(prefix)===0)delete deckCache3D[k];
+  if(typeof shieldProfileCache!=="undefined")
+    delete shieldProfileCache[key];
+  if(typeof armorSamplerCache!=="undefined")
+    delete armorSamplerCache[key];
+  if(typeof armorGeoCache!=="undefined")
+    for(k in armorGeoCache)if(k.indexOf(prefix)===0){
+      var geos2=armorGeoCache[k]||{}; /* {base,inset,edge} 几何表 */
+      Object.keys(geos2).forEach(function(gk){
+        if(geos2[gk]&&geos2[gk].dispose)geos2[gk].dispose();
+      });
+      delete armorGeoCache[k];
+    }
+}
+/* 高模缓存上限收敛：驻留超 FULL_TEMPLATE_CACHE_MAX 时按最近点开
+   序号 LRU 淘汰，当前预览舰的高模永不淘汰。 */
+function trimFullTemplateCache(){
+  var keys=Object.keys(MODEL_FULL_FILES).map(fullTemplateKey)
+    .filter(function(k){return !!templates3D[k]});
+  if(keys.length<=FULL_TEMPLATE_CACHE_MAX)return;
+  var ed=(typeof state!=="undefined"&&state)?state.editor:null;
+  var protectedKey=ed?fullTemplateKey(ed.hull):null;
+  keys.sort(function(a,b){
+    return (fullTemplateUse[a]||0)-(fullTemplateUse[b]||0);
+  });
+  var resident=keys.length;
+  for(var i=0;i<keys.length&&resident>FULL_TEMPLATE_CACHE_MAX;i++){
+    if(keys[i]===protectedKey)continue;
+    disposeFullTemplate(keys[i]);
+    resident--;
+  }
+}
+/* 船厂点开大舰才拉高模（集成组L）：复用加载队列/并发限流/超时
+   重试；到达前预览 lite、到达后 schedulePreviewRefresh 自动
+   切换。移动端同样允许（单舰预览），内存由缓存上限 2 + 下方
+   排队作废控住：切舰时排队未开始的其它高模直接作废（在途的
+   让它落定，进缓存后由 LRU 收敛），避免连点多艘排一串大文件。 */
+function ensureFullPreview(hull){
+  var key=fullTemplateKey(hull);
+  modelLoadQueue=modelLoadQueue.filter(function(t){
+    if(t.kind==="hull"&&isFullTemplateKey(t.key)&&t.key!==key){
+      delete modelLoadState[t.id]; /* 作废排队高模，再点开重新入队 */
+      return false;
+    }
+    return true;
+  });
+  if(!key)return;
+  fullTemplateUse[key]=++fullTemplateUseSeq;
+  if(templates3D[key])return;
+  var st=modelLoadState["hull:"+key];
+  if(st==="queued"||st==="loading"||st==="failed")return;
+  /* failed 不自动重拉，等用户点失败条重试，避免反复失败刷请求 */
+  if(!window.THREE||!THREE.GLTFLoader)return;
+  enqueueModel("hull",key,MODEL_FULL_FILES[hull],false,false);
+  prioritizePreviewModels();
+  pumpModelQueue();
+}
+function ensureIndustrialLod0(){ensureFullPreview("industrial")}
+function retryFailedModels(){
+  var ids=Object.keys(modelLoadFailed);
+  if(!ids.length)return;
+  ids.forEach(function(id){
+    var t=modelLoadFailed[id];
+    delete modelLoadState[id];
+    if(isFullTemplateKey(t.key)){
+      var ed=(typeof state!=="undefined"&&state)?state.editor:null;
+      if(ed&&fullTemplateKey(ed.hull)===t.key)
+        fullTemplateUse[t.key]=++fullTemplateUseSeq;
+    }
+    enqueueModel(t.kind,t.key,t.url,t.initial,false);
+  });
+  /* 初始模型重试期间 modelsReady 回落，战斗模板不缓存残缺版 */
+  updateModelsReady();
+  prioritizePreviewModels();
+  pumpModelQueue();
+  updateModelLoadUI();
+}
+function modelLoadFailedList(){
+  return Object.keys(modelLoadFailed)
+    .map(function(id){return modelLoadFailed[id]});
+}
+function updateModelLoadUI(){
+  var pct=modelLoadInitialTotal
+    ?Math.round((modelLoadInitialTotal-modelLoadInitialPending)
+      /modelLoadInitialTotal*100):0;
+  var pctEl=$("p3dLoadPct");
+  if(pctEl)pctEl.textContent=pct+"%";
+  var ed=(typeof state!=="undefined"&&state)?state.editor:null;
+  /* 遮罩只挡当前预览舰未到场时；舰体一到立即露出预览，
+     其余模型进度改走底部状态条，不再全有全无挡全屏 */
+  var previewMissing=!!(ed&&!templates3D[ed.hull]
+    &&modelLoadState["hull:"+ed.hull]!=="failed");
+  var overlay=$("p3dLoading");
+  if(overlay)overlay.style.display=previewMissing?"grid":"none";
+  var bar=$("modelLoadBar");
+  if(!bar)return;
+  var failed=modelLoadFailedList();
+  var loading=modelLoadQueue.length+modelLoadActive;
+  if(!loading&&!failed.length){bar.hidden=true;bar.innerHTML="";return}
+  var parts=[];
+  if(modelLoadInitialPending>0)
+    parts.push("模型加载 "+modelLoadSucceeded+"/"+modelLoadInitialTotal
+      +"（"+pct+"%）");
+  var fullLoading=Object.keys(MODEL_FULL_FILES).map(fullTemplateKey)
+    .filter(function(k){
+      var st=modelLoadState["hull:"+k];
+      return st==="queued"||st==="loading";
+    })
+    .map(function(k){return modelTaskLabel("hull",k)});
+  if(fullLoading.length)
+    parts.push(fullLoading.join("、")+"加载中，预览暂用 lite");
+  if(failed.length)
+    parts.push("加载失败 "+failed.length+" 个："
+      +failed.map(function(t){return t.label}).join("、")
+      +"（已重试 "+MODEL_LOAD_RETRIES+" 次，相关舰船暂用占位/缺挂件）");
+  bar.hidden=false;
+  bar.innerHTML="<span>"+esc(parts.join(" · "))+"</span>"
+    +(failed.length
+      ?'<button type="button" id="modelRetryBtn">重试失败模型</button>':"");
+  var btn=$("modelRetryBtn");
+  if(btn)btn.onclick=retryFailedModels;
+}
 function loadModels3D(){
+  if(modelLoadStarted)return;
+  modelLoadStarted=true;
   if(!window.THREE||!THREE.GLTFLoader){
     var el=$("p3dLoading");
     if(el)el.innerHTML="<div>3D 引擎未能加载，请检查网络后刷新。<br>玩法面板仍可正常使用。</div>";
     return;
   }
-  var loader=new THREE.GLTFLoader();
-  var hullKeys=Object.keys(MODEL_FILES), weaponKeys=Object.keys(WEAPON_FILES);
-  var moduleKeys=Object.keys(MODULE_FILES);
-  var total=hullKeys.length+weaponKeys.length+moduleKeys.length;
-  hullKeys.forEach(function(hull){
-    loader.load(MODEL_FILES[hull],function(gltf){
-      try{
-        var scene=gltf.scene;
-        var bbox=new THREE.Box3().setFromObject(scene);
-        var size=new THREE.Vector3(),center=new THREE.Vector3();
-        bbox.getSize(size);bbox.getCenter(center);
-        /* 按包围盒长轴等比归一化本地舰长 10，绝不轴向拉长（自建舰原生比例） */
-        var s=10/Math.max(size.z,0.001);
-        var inner=new THREE.Group();
-        scene.position.set(-center.x,-center.y,-center.z);
-        inner.add(scene);
-        inner.scale.set(s,s,s);
-        var wrap=new THREE.Group();
-        /* 舰首 glTF +Z -> 装配 +X（flipYaw=0，自建舰统一；引擎 -Z -> -X 舰尾） */
-        wrap.rotation.y=Math.PI/2;
-        wrap.add(inner);
-        templates3D[hull]={group:wrap,dims:{L:10,W:size.x*s,H:size.y*s},
-          proxy:raycastProxy(wrap)};
-      }catch(e){ if(window.console)console.error(hull,e); }
-      modelSettled(total);
-    },undefined,function(err){
-      if(window.console)console.error("模型加载失败",hull,err);
-      modelSettled(total);
-    });
+  Object.keys(MODEL_FILES).forEach(function(hull){
+    if(hull==="industrial_lod0")return; /* 高模懒加载，见 ensureFullPreview */
+    enqueueModel("hull",hull,MODEL_FILES[hull],true,true);
+  }); /* 初始队列恒 47 件（28 舰体 lite + 10 武器 + 9 模块），零高模 */
+  Object.keys(WEAPON_FILES).forEach(function(key){
+    enqueueModel("weapon",key,WEAPON_FILES[key],true,true);
   });
-  weaponKeys.forEach(function(key){
-    loader.load(WEAPON_FILES[key],function(gltf){
-      try{
-        var scene=gltf.scene;
-        var bbox=new THREE.Box3().setFromObject(scene);
-        var size=new THREE.Vector3(),center=new THREE.Vector3();
-        bbox.getSize(size);bbox.getCenter(center);
-        /* 原点归一化：底面中心为原点，炮口 +Z 转向舰首 +X */
-        scene.position.set(-center.x,-bbox.min.y,-center.z);
-        var inner=new THREE.Group();inner.add(scene);
-        var wrap=new THREE.Group();
-        wrap.rotation.y=Math.PI/2; /* 炮口 +Z -> +X，与舰首同向 */
-        wrap.add(inner);
-        weaponTemplates3D[key]={group:wrap,size:{L:size.z,W:size.x,H:size.y}};
-      }catch(e){ if(window.console)console.error(key,e); }
-      modelSettled(total);
-    },undefined,function(err){
-      if(window.console)console.error("武器模型加载失败",key,err);
-      modelSettled(total);
-    });
+  Object.keys(MODULE_FILES).forEach(function(key){
+    enqueueModel("module",key,MODULE_FILES[key],true,true);
   });
-  moduleKeys.forEach(function(key){
-    loader.load(MODULE_FILES[key],function(gltf){
-      try{
-        var scene=gltf.scene;
-        var bbox=new THREE.Box3().setFromObject(scene);
-        var size=new THREE.Vector3(),center=new THREE.Vector3();
-        bbox.getSize(size);bbox.getCenter(center);
-        /* 原点归一化：底面中心为原点，长轴 Z 转向舰首 +X（与武器同约定） */
-        scene.position.set(-center.x,-bbox.min.y,-center.z);
-        var inner=new THREE.Group();inner.add(scene);
-        var wrap=new THREE.Group();
-        wrap.rotation.y=Math.PI/2;
-        wrap.add(inner);
-        moduleTemplates3D[key]={group:wrap,size:{L:size.z,W:size.x,H:size.y}};
-      }catch(e){ if(window.console)console.error(key,e); }
-      modelSettled(total);
-    },undefined,function(err){
-      if(window.console)console.error("模块模型加载失败",key,err);
-      modelSettled(total);
-    });
-  });
+  prioritizePreviewModels();
+  var ed=(typeof state!=="undefined"&&state)?state.editor:null;
+  if(ed)ensureFullPreview(ed.hull); /* 默认驱逐舰无高模，初始零高模请求 */
+  updateModelLoadUI();
+  pumpModelQueue();
 }
 function modelSettled(total){
-  modelsSettled++;
-  var pct=Math.round(modelsSettled/total*100);
-  var el=$("p3dLoadPct");if(el)el.textContent=pct+"%";
-  if(modelsSettled>=total){
-    modelsReady=true;
-    var load=$("p3dLoading");if(load)load.style.display="none";
-    previewSig="";updatePreviewShip();
-    if(state.battle&&state.battle.units&&!state.battle.finished)buildBattle3D();
-  }
+  /* 兼容旧调用点：进度/就绪已由加载队列统一维护 */
+  updateModelLoadUI();
 }
-
 /* 射线代理：自建舰按材质合并后单 mesh 面数高，逐三角射线贴合会卡顿；
    按步长抽稀三角面（上限约 6000 面）烘到装配空间作不可见代理，
    甲板/舷侧/舰尾射线只打代理，表面高度误差由基座裙边桥接。 */
@@ -5677,7 +6152,7 @@ function deckFootprint3D(hull,hullMeshes,dims,x,z,fpL,fpW){
         hits:hs.length,frac:hs.length/25,x:x,z:z};
     }
   }
-  deckCache3D[key]=res;
+  if(hullMeshes.length)deckCache3D[key]=res; /* 占位舰体兜底不入缓存，模型到达后重算 */
   return res;
 }
 function placeDeck3D(hull,hullMeshes,dims,x,z,fpL,fpW,minCz){
@@ -5795,7 +6270,7 @@ function sideAt3D(hull,hullMeshes,dims,x,y,side){
     });
   }
   var res=best===null?fallback:best;
-  deckCache3D[key]=res;
+  if(best!==null)deckCache3D[key]=res; /* 无命中兜底不入缓存，模型到达后重算 */
   return res;
 }
 /* 安放资源包模块件：按目标长/宽/高适配缩放（整件归一化模型贴合槽位），
@@ -6195,6 +6670,7 @@ function buildArmor3D(hull,level,enemy,pal,attach,cacheHull,hullGroup,dims,def){
     if(!geos2[k])return;
     var mesh=new THREE.Mesh(geos2[k],mats[k]);
     mesh.castShadow=true;mesh.receiveShadow=true;
+    if(k==="edge")mesh.userData.lodSmall=1; /* 装甲肋：远距 LOD 隐藏 */
     attach.add(mesh);
   });
   return design;
@@ -6580,7 +7056,7 @@ function hullShieldProfile(cacheHull,hullGroup,dims){
     p.top=Math.max(p.top,dims.H*0.18);
     p.bot=Math.min(p.bot,-dims.H*0.18);
   });
-  shieldProfileCache[cacheHull]=prof;
+  if(hullGroup)shieldProfileCache[cacheHull]=prof; /* 占位兜底剖面不入缓存 */
   return prof;
 }
 /* 护盾壳放样：剖面站位 × 超椭圆截面（指数 4，钝角贴合舰体
@@ -6818,6 +7294,165 @@ function shieldGlowMaterial(enemy){
     emissive:enemy?0xff5a26:0x35c8f2,emissiveIntensity:0.6});
 }
 
+
+/* ===== LOD + 视锥剔除（修复组H）=====
+   分级按舰长屏幕像素(与 idBand 同公式)，滞回防闪烁：
+   远距 tier2 <70px 进 / >95px 出：隐藏小件(装甲肋/导引光/通用小件)+标签舰名；
+   中距 tier1：正常，仅隐藏极小件(<0.08 本地单位)；
+   近距 tier0 >=260px 进 / <210px 出：全开。
+   高模表 MODEL_FULL_FILES（定义见 MODEL_FILES 后）：9 大舰 *_full
+   + 工业舰 LOD0，船厂预览懒加载采用、战斗恒 lite；lite 大舰用
+   flatShading 硬表面着色消除降面大三角的平滑法线糊斑。 */
+function lodFullKey(hull){
+  var key=fullTemplateKey(hull);
+  return (key&&templates3D[key])?key:null;
+}
+var LOD_FAR_IN=70,LOD_FAR_OUT=95,LOD_NEAR_IN=260,LOD_NEAR_OUT=210;
+var _lodFrustum=null,_lodSphere=null,_lodMat=null,_lodScale=null,_lodPt=null;
+function lodBeginFrame(){
+  if(!battleCamera||!window.THREE)return;
+  battleCamera.updateMatrixWorld();
+  if(!_lodFrustum){
+    _lodFrustum=new THREE.Frustum();_lodSphere=new THREE.Sphere();
+    _lodMat=new THREE.Matrix4();_lodScale=new THREE.Vector3();
+    _lodPt=new THREE.Vector3();
+  }
+  _lodMat.multiplyMatrices(battleCamera.projectionMatrix,
+    battleCamera.matrixWorldInverse);
+  _lodFrustum.setFromProjectionMatrix(_lodMat);
+}
+/* 整舰装配完成后打标：舰体/模块 mesh 开视锥剔除并保证 boundingSphere
+   有效（克隆共享几何只算一次，matrixWorld 含缩放故球正确）；特效
+   (fx/Points/Sprite/加色混合/护盾壳)保持 frustumCulled=false。
+   同时算整舰包围球（本地系，舰长=10）：全部非尾焰锥 mesh（含护盾
+   壳与加色导引光）的 geometry.boundingBox×matrixWorld 并集为整舰
+   Box3，尾焰锥/粒子/Sprite 不进盒（锥 scale 逐帧变、粒子死点在
+   y=-999、辉光是 billboard），改按解析最远端扩盒——每盘焰根锚点
+   向后 1.2*baseLen（焰尖闪烁上限约 1.11、粒子尾迹约 1.13，均含
+   在内）+粒子半径，横向按焰径+辉光半径。球心=Box3 中心（偏舰尾，
+   不是单位原点），半径=半对角线*1.06+0.12 余量。整球出视锥才算
+   整舰出屏，舰首/焰尖任一部分在屏内都不剔。
+   小件清单：装甲肋(buildArmor3D 已标 lodSmall)、导引光(共享 glow 材质)、
+   装配空间(舰长=10)最大边<0.16 或细杆件(次边<0.08 且长<0.5)；
+   其中最大边<0.08 为极小件(lodTiny)，中距即隐藏。舰体本体永不隐藏。 */
+function lodTagShip(group,hull){
+  var small=[],tiny=[],ud=group.userData;
+  group.updateMatrixWorld(true);
+  if(!_lodScale&&window.THREE)_lodScale=new THREE.Vector3();
+  var box=new THREE.Box3(),tmpBox=new THREE.Box3(),pt=new THREE.Vector3();
+  var inv=new THREE.Matrix4().copy(group.matrixWorld).invert();
+  group.traverse(function(o){
+    if(o.isSprite||o.isPoints){o.frustumCulled=false;return}
+    if(!o.isMesh)return;
+    var fx=o.userData&&o.userData.fx;
+    var additive=o.material&&o.material.blending===THREE.AdditiveBlending;
+    if(fx){o.frustumCulled=false;return} /* 尾焰锥：下方解析扩盒 */
+    if(o.geometry){
+      if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+      var bb0=o.geometry.boundingBox;
+      if(bb0&&!bb0.isEmpty())
+        box.union(tmpBox.copy(bb0).applyMatrix4(o.matrixWorld)
+          .applyMatrix4(inv));
+    }
+    if(additive||o===ud.shield){o.frustumCulled=false;return}
+    o.frustumCulled=true;
+    if(o.geometry&&(!o.geometry.boundingSphere
+       ||!(o.geometry.boundingSphere.radius>0)))
+      o.geometry.computeBoundingSphere();
+    if(o.userData&&o.userData.lodHull)return;
+    var isSmall=!!(o.userData&&o.userData.lodSmall),isTiny=false;
+    var mat=o.material;
+    if(MAT3D&&(mat===MAT3D.glowCyan||mat===MAT3D.glowGreen
+       ||mat===MAT3D.glowOrange))isSmall=true;
+    if(!isSmall&&o.geometry){
+      if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+      var bb=o.geometry.boundingBox;
+      if(bb&&_lodScale){
+        o.getWorldScale(_lodScale);
+        var d=[(bb.max.x-bb.min.x)*Math.abs(_lodScale.x),
+               (bb.max.y-bb.min.y)*Math.abs(_lodScale.y),
+               (bb.max.z-bb.min.z)*Math.abs(_lodScale.z)]
+          .sort(function(a,b){return a-b});
+        if(d[2]<0.16||(d[1]<0.08&&d[2]<0.5))isSmall=true;
+        if(d[2]<0.08)isTiny=true;
+      }
+    }
+    if(isSmall){
+      o.userData.lodVis=o.visible;
+      small.push(o);if(isTiny)tiny.push(o);
+    }
+  });
+  /* 尾焰/粒子/辉光最远端扩盒（本地系）：粒子半径按战斗档
+     size=max(1.8,舰长*0.035) 世界单位折回本地，小舰粒子相对更大 */
+  var sc=(typeof shipLen3D==="function"?shipLen3D(hull):10)/10;
+  var ptRad=Math.max(0.25,0.9/Math.max(0.1,sc));
+  (ud.flames||[]).forEach(function(f){
+    var a=f.anchor;if(!a)return;
+    var reach=(f.baseLen||0)*1.2+ptRad;
+    var ry=Math.max(f.ry||0,0.2)*1.25+0.7;
+    var rz=Math.max(f.rz||0,0.2)*1.25+0.7;
+    box.expandByPoint(pt.set(a.x-reach,a.y,a.z));
+    box.expandByPoint(pt.set(a.x,a.y+ry,a.z+rz));
+    box.expandByPoint(pt.set(a.x,a.y-ry,a.z-rz));
+  });
+  if(box.isEmpty())box.set(new THREE.Vector3(-5,-1,-1.5),
+    new THREE.Vector3(5,1,1.5));
+  var sph=box.getBoundingSphere(new THREE.Sphere());
+  ud.lodCenter={x:sph.center.x,y:sph.center.y,z:sph.center.z};
+  ud.lodRadius=sph.radius*1.06+0.12;
+  ud.lodBox={min:[box.min.x,box.min.y,box.min.z],
+    max:[box.max.x,box.max.y,box.max.z]};
+  ud.lodSmall=small;ud.lodTiny=tiny;ud.lodTier=0;ud.lodPx=9999;
+}
+function lodApplyTier(u,tier){
+  var ud=u.g3.userData;
+  if(ud.lodTier===tier)return;
+  ud.lodTier=tier;
+  var tinySet=null;
+  if(tier===1){tinySet=new Set(ud.lodTiny||[])}
+  (ud.lodSmall||[]).forEach(function(o){
+    o.visible=tier===2?false
+      :(tier===1&&tinySet.has(o)?false:o.userData.lodVis!==false);
+  });
+  if(u.label3){
+    if(!u.labelName)u.labelName=u.label3.querySelector(".u-name");
+    if(u.labelName)u.labelName.style.display=tier===2?"none":"";
+  }
+}
+/* 返回单位是否在镜头内；整舰包围球（lodTagShip 实测 Box3，含模块/
+   护盾/尾焰最远端）整球出视锥才返回 false，调用方跳过尾焰/护盾/
+   标签更新。球心=Box3 中心随舰体旋转/缩放变到世界系，不是单位
+   原点——中心出屏而舰首/焰尖在屏内时不剔。无实测球时兜底
+   原点+1.0*舰长（宁可多画不可误剔）。 */
+function lodUpdateUnit(u,wx,wy,wz,box){
+  var shipL=shipLen3D(u.hull);
+  if(_lodFrustum){
+    var ud0=u.g3.userData,sc=u.g3scale||shipL/10,c=ud0.lodCenter;
+    if(c&&ud0.lodRadius>0){
+      _lodPt.set(c.x*sc,c.y*sc,c.z*sc).applyEuler(u.g3.rotation);
+      _lodSphere.center.set(wx+_lodPt.x,wy+_lodPt.y,wz+_lodPt.z);
+      _lodSphere.radius=ud0.lodRadius*sc;
+    }else{
+      _lodSphere.center.set(wx,wy,wz);_lodSphere.radius=shipL;
+    }
+    if(!_lodFrustum.intersectsSphere(_lodSphere))return false;
+  }
+  var dx=battleCamera.position.x-wx,dy=battleCamera.position.y-wy,
+      dz=battleCamera.position.z-wz;
+  var dist=Math.max(1,Math.hypot(dx,dy,dz));
+  var viewH=Math.max(1,box.clientHeight||540);
+  var worldPerPx=2*dist*Math.tan(battleCamera.fov*Math.PI/360)/viewH;
+  var px=shipL/worldPerPx,ud=u.g3.userData;
+  ud.lodPx=px;
+  var tier=ud.lodTier||0;
+  if(tier<2&&px<LOD_FAR_IN)tier=2;
+  else if(tier===2&&px>LOD_FAR_OUT)tier=px>=LOD_NEAR_IN?0:1;
+  else if(tier===0&&px<LOD_NEAR_OUT)tier=1;
+  else if(tier===1&&px>=LOD_NEAR_IN)tier=0;
+  lodApplyTier(u,tier);
+  return true;
+}
+
 function buildShip3DInner(hull,modules,enemy,context){
   initGeoMat();
   var pal=enemy?MAT3D.enemy:MAT3D.ally;
@@ -6826,10 +7461,13 @@ function buildShip3DInner(hull,modules,enemy,context){
   var group=new THREE.Group();
   var dims,hullMats=[],hullMeshes=[],hullGroup=null;
   var ownShip=!!OWN_SHIPS[hull]; /* 自建舰：原生材质保留、抑制程序化双挂件 */
-  /* 工业舰：船厂预览 LOD0 高模，战斗 lite；贴合缓存按模型分开 */
-  var useLod0=(hull==="industrial"&&context==="preview"&&templates3D.industrial_lod0);
-  var tpl=useLod0?templates3D.industrial_lod0:templates3D[hull];
-  var cacheHull=useLod0?"industrial_lod0":hull;
+  /* 船厂预览优先高模（MODEL_FULL_FILES，移动端同；未到达时
+     lodFullKey 为空自动 lite），战斗恒 lite（远距 LOD，硬点/
+     装甲按 lite 适配）；贴合缓存按模型分开 */
+  var fullKey=(context==="preview")?lodFullKey(hull):null;
+  var useLod0=!!fullKey;
+  var tpl=useLod0?templates3D[fullKey]:templates3D[hull];
+  var cacheHull=useLod0?fullKey:hull;
   if(tpl){
     dims=tpl.dims;
     var clone=tpl.group.clone(true);
@@ -6837,12 +7475,20 @@ function buildShip3DInner(hull,modules,enemy,context){
     if(tpl.proxy)hullMeshes.push(tpl.proxy.clone());
     clone.traverse(function(o){
       if(o.isMesh){
-        /* 工业舰 LOD0 高模预览关投影，保帧率（舰体自阴影靠贴图明暗） */
+        /* 高模预览关投影，保帧率（舰体自阴影靠贴图明暗） */
         o.castShadow=!(useLod0);o.receiveShadow=true;
+        o.frustumCulled=true;o.userData.lodHull=1;
+        if(o.geometry&&(!o.geometry.boundingSphere
+           ||!(o.geometry.boundingSphere.radius>0)))
+          o.geometry.computeBoundingSphere();
         if(!tpl.proxy)hullMeshes.push(o);
         if(o.material){
           o.material=o.material.clone();
           o.material.side=THREE.DoubleSide;
+          /* 大舰(>=750m)lite 降面大三角：平直着色读作装甲板面，
+             不让平滑法线在巨三角上糊成不规则明暗斑 */
+          if(def.len>=750&&"flatShading" in o.material)
+            o.material.flatShading=true;
           if("metalness" in o.material)o.material.metalness=0.12;
           if("roughness" in o.material)o.material.roughness=0.62;
           /* f 系 v3 GLB 导出丢失 Blender MixRGB tint：按逐舰材质表恢复
@@ -7403,6 +8049,7 @@ function buildShip3DInner(hull,modules,enemy,context){
     shieldSmokeBaseY:shieldSmokeBaseY,rippleIdx:0,nozzleGlows:nozzleGlows,turrets:turrets,hullMats:hullMats,
     hasShield:m.shield>0,shieldTier:m.shield,shieldDirScale:shieldDirScale,
     shieldSemi:shieldSemi,engineCount:m.engine,thrust:0.18,enemy:enemy};
+  lodTagShip(group,hull); /* 视锥剔除 + 整舰包围球 + LOD 小件清单 */
   return group;
 }
 /* 整舰模板缓存（满编舰队适配）：同舰型+同模块+同阵营的战斗舰只完整
@@ -7451,14 +8098,20 @@ function cloneShipTemplate(tpl){
       vel:new Float32Array(fp.N*3),life:new Float32Array(fp.N),
       max:new Float32Array(fp.N),spark:new Uint8Array(fp.N),enemy:fp.enemy,context:fp.context};
   }else nud.flameParticles=null;
+  nud.lodSmall=(ud.lodSmall||[]).map(function(o){return nodeMap.get(o)||o});
+  nud.lodTiny=(ud.lodTiny||[]).map(function(o){return nodeMap.get(o)||o});
+  nud.lodCenter=ud.lodCenter?{x:ud.lodCenter.x,y:ud.lodCenter.y,
+    z:ud.lodCenter.z}:null;
+  nud.lodRadius=ud.lodRadius||0;nud.lodBox=ud.lodBox||null;
+  nud.lodTier=0;nud.lodPx=9999;
   nud.rippleIdx=0;nud.thrust=0.18;
   delete nud.lastFlameT;delete nud._shFrac;delete nud._shBreakT;
   clone.userData=nud;
   return clone;
 }
 function buildShip3D(hull,modules,enemy,context){
-  if(context!=="battle"||!templates3D[hull])
-    return buildShip3DInner(hull,modules,enemy,context);
+  if(context!=="battle"||!templates3D[hull]||!modelsReady)
+    return buildShip3DInner(hull,modules,enemy,context); /* 未就绪不缓存残缺模板 */
   var m=cloneMods(modules||{});
   var key=hull+"|"+(enemy?"f":"s")+"|"+MODULE_ORDER.map(function(k){return m[k]}).join(",");
   if(!shipTemplateCache[key])
@@ -7623,6 +8276,9 @@ function initPreview3D(){
 function updatePreviewShip(){
   if(!previewScene||!window.THREE)return;
   var ed=state.editor;
+  prioritizePreviewModels(); /* 当前预览舰优先 */
+  ensureFullPreview(ed.hull); /* 点开大舰才拉高模，到达后自动切换 */
+  updateModelLoadUI();
   var sig=ed.hull+"|"+MODULE_ORDER.map(function(k){return ed.modules[k]||0}).join(",")+"|"+(modelsReady?1:0);
   if(sig===previewSig)return;
   previewSig=sig;
@@ -8111,6 +8767,7 @@ function renderBattle3D(now,dt){
   battleFlashLight.intensity*=Math.pow(0.0018,dt); /* 快速衰减 */
   if(battleFlashLight.intensity<60)battleFlashLight.intensity=0;
 
+  lodBeginFrame(); /* 本帧视锥，镜头外单位跳过特效更新 */
   var showRange=$("showRange").checked;
   b.units.forEach(function(u){
     if(!u.g3)return;
@@ -8130,7 +8787,7 @@ function renderBattle3D(now,dt){
       u.g3.rotation.z=Math.min(0.4,u.deathT*0.16);
       var fade=Math.max(0,1-u.deathT/2.6);
       u.g3.visible=fade>0.02;
-      u.g3.traverse(function(o){
+      if(u.g3.visible)u.g3.traverse(function(o){
         if(o.isMesh&&o.material&&o.material.opacity!==undefined&&o.material.blending!==THREE.AdditiveBlending)
           o.material.opacity=fade;
       });
@@ -8145,6 +8802,8 @@ function renderBattle3D(now,dt){
     /* 航向：逻辑 heading -> 世界 yaw=-heading（舰首 +X），静止时 heading
        回正对敌（玩家 0 / 敌方 π），机动时舰首朝速度方向 */
     u.g3.rotation.y=-u.heading; /* 航向不摆动 */
+    var lodOn=lodUpdateUnit(u,wx,wy,wz,box); /* LOD 分级+镜头内外判定 */
+    if(lodOn){
     updateIdBand(u,wx,wy,wz,box); /* 色带随镜头距离变粗变亮/近景淡出 */
     var spdNow=Math.hypot(u.vx||0,u.vy||0);
     var thrustT=u.alive?Math.max(0.3,Math.min(1,
@@ -8197,6 +8856,13 @@ function renderBattle3D(now,dt){
           if(u.labelShield)u.labelShield.style.width=Math.max(0,u.shield/u.maxShield*100)+"%";
         }
       }else u.label3.style.display="none";
+    }
+    }else{ /* 镜头外：不更新尾焰/护盾/标签，显式隐藏 DOM 与圈防残影 */
+      if(u.label3)u.label3.style.display="none";
+      if(u.ring3)u.ring3.visible=false;
+      if(u.supRing3)u.supRing3.visible=false;
+      if(u.drones3)u.drones3.forEach(function(dg){dg.visible=false});
+      if(u.idBand)u.idBand.group.visible=false;
     }
     u.wx3=wx;u.wy3=wy;u.wz3=wz;
   });
