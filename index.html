@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>未央舰队 Demo</title>
-<meta name="weiyang-build" content="20270102-055436-b7014b85"><!-- weiyang-build:20270102-055436-b7014b85 -->
+<meta name="weiyang-build" content="20270102-064412-41b5e5e3"><!-- weiyang-build:20270102-064412-41b5e5e3 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -1221,40 +1221,45 @@ body.battle-immersive-on{overflow:hidden}
   color:var(--ui-text-2);font-weight:900;font-size:13px;min-height:40px;padding:0 13px;
   clip-path:var(--chamfer-sm);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .helm-topbtns button:hover{border-color:var(--ui-cyan-line);color:var(--ui-cyan-hi)}
-/* LOCK_STAR_V1 中心锁定框（EVE 风角括号+刻度环，克制不遮挡） */
+/* HELM_LOCK2 中心锁定框：白色环状、从中间分成左右两半（上下留缺口） */
 .helm-reticle{position:absolute;left:50%;top:46%;width:136px;height:136px;
-  transform:translate(-50%,-50%);opacity:.9;pointer-events:none;
-  --lk:rgba(127,216,255,.85);transition:opacity .25s}
-.helm-reticle .lk-c{position:absolute;width:30px;height:30px;border:2px solid var(--lk);
-  transition:all .28s cubic-bezier(.2,.9,.3,1.2)}
-.helm-reticle .lk-tl{left:0;top:0;border-right:0;border-bottom:0}
-.helm-reticle .lk-tr{right:0;top:0;border-left:0;border-bottom:0}
-.helm-reticle .lk-bl{left:0;bottom:0;border-right:0;border-top:0}
-.helm-reticle .lk-br{right:0;bottom:0;border-left:0;border-top:0}
-.helm-reticle .lk-ring{position:absolute;inset:34px;border:1px dashed rgba(127,216,255,.4);
-  border-radius:50%;animation:lkSpin 24s linear infinite}
-.helm-reticle .lk-tick{position:absolute;background:var(--lk)}
-.helm-reticle .lk-tick.t{left:50%;top:8px;width:2px;height:14px;transform:translateX(-50%)}
-.helm-reticle .lk-tick.b{left:50%;bottom:8px;width:2px;height:14px;transform:translateX(-50%)}
-.helm-reticle .lk-tick.l{top:50%;left:8px;height:2px;width:14px;transform:translateY(-50%)}
-.helm-reticle .lk-tick.r{top:50%;right:8px;height:2px;width:14px;transform:translateY(-50%)}
+  transform:translate(-50%,-50%);opacity:.92;pointer-events:none;
+  --lk:rgba(255,255,255,.92);transition:opacity .25s}
+.helm-reticle .lk-half{position:absolute;top:14px;bottom:14px;width:calc(50% - 7px);
+  border:2.5px solid var(--lk);box-sizing:border-box;
+  filter:drop-shadow(0 0 4px rgba(255,255,255,.35));
+  transition:transform .3s cubic-bezier(.2,.9,.3,1.15),border-color .25s,opacity .25s}
+.helm-reticle .lk-half.l{left:14px;border-right:0;border-radius:999px 0 0 999px}
+.helm-reticle .lk-half.r{right:14px;border-left:0;border-radius:0 999px 999px 0}
 .helm-reticle .lk-dot{position:absolute;left:50%;top:50%;width:4px;height:4px;border-radius:50%;
   background:var(--lk);transform:translate(-50%,-50%);box-shadow:0 0 6px var(--lk)}
 .helm-reticle .lk-lab{position:absolute;left:50%;top:calc(100% + 6px);transform:translateX(-50%);
   font-size:11px;letter-spacing:.18em;color:var(--lk);white-space:nowrap;
   text-shadow:0 1px 4px rgba(0,0,0,.9);font-weight:700}
-@keyframes lkSpin{to{transform:rotate(360deg)}}
-.helm-reticle.searching{opacity:.55}
-.helm-reticle.searching .lk-c{animation:lkPulse 1.6s ease-in-out infinite}
-@keyframes lkPulse{0%,100%{opacity:.45}50%{opacity:1}}
-.helm-reticle.locked{--lk:rgba(255,176,66,.95);opacity:1}
-.helm-reticle.locked .lk-c{width:24px;height:24px}
-.helm-reticle.locked .lk-tl{left:12px;top:12px}.helm-reticle.locked .lk-tr{right:12px;top:12px}
-.helm-reticle.locked .lk-bl{left:12px;bottom:12px}.helm-reticle.locked .lk-br{right:12px;bottom:12px}
-.helm-reticle.locked .lk-ring{border-color:rgba(255,176,66,.45);animation-duration:9s}
-.helm-reticle.outrange{--lk:rgba(255,110,80,.9)}
+.helm-reticle.searching{opacity:.6}
+.helm-reticle.searching .lk-half{animation:lkPulse 1.6s ease-in-out infinite}
+@keyframes lkPulse{0%,100%{opacity:.5}50%{opacity:1}}
+/* 框内索敌进度：两半环随 1 秒锁定进度向中间收拢（--acq 0..1 由 JS 写） */
+.helm-reticle.acquiring{opacity:1}
+.helm-reticle.acquiring .lk-half.l{transform:translateX(calc(var(--acq,0)*7px))}
+.helm-reticle.acquiring .lk-half.r{transform:translateX(calc(var(--acq,0)*-7px))}
+.helm-reticle.locked{opacity:1}
+.helm-reticle.locked .lk-half.l{transform:translateX(7px)}
+.helm-reticle.locked .lk-half.r{transform:translateX(-7px)}
+.helm-reticle.outrange .lk-lab{color:#ff9d8a}
 @media (max-width:640px){.helm-reticle{width:104px;height:104px}
-  .helm-reticle .lk-ring{inset:26px}.helm-reticle .lk-lab{font-size:10px}}
+  .helm-reticle .lk-half{top:10px;bottom:10px}
+  .helm-reticle .lk-half.l{left:10px}.helm-reticle .lk-half.r{right:10px}
+  .helm-reticle .lk-lab{font-size:10px}}
+/* HELM_LOCK2 目标框：选择中白色小方框框住敌舰中心，锁定后旋转为橙色菱形 */
+.helm-tbox{position:absolute;left:0;top:0;width:36px;height:36px;margin:-18px 0 0 -18px;
+  border:2px solid rgba(255,255,255,.95);box-sizing:border-box;pointer-events:none;
+  filter:drop-shadow(0 0 5px rgba(255,255,255,.4));opacity:0;
+  transform:rotate(0deg);
+  transition:transform .32s cubic-bezier(.2,.9,.3,1.2),border-color .25s,opacity .18s}
+.helm-tbox.on{opacity:1}
+.helm-tbox.locked{border-color:rgba(255,166,47,.98);transform:rotate(45deg);
+  filter:drop-shadow(0 0 6px rgba(255,150,40,.55))}
 .helm-left{position:absolute;left:max(14px,env(safe-area-inset-left,0px));
   bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
   display:flex;align-items:flex-end;gap:12px;pointer-events:none}
@@ -1526,7 +1531,8 @@ body.battle-immersive-on{overflow:hidden}
               <button type="button" id="helmFsBtn"><svg class="icon" aria-hidden="true"><use href="#icon-expand"/></svg><span id="helmFsLabel">全屏</span></button>
               <button type="button" id="helmExitBtn"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg>退出操控</button>
             </div>
-            <div class="helm-reticle searching" id="helmReticle" aria-hidden="true"><span class="lk-c lk-tl"></span><span class="lk-c lk-tr"></span><span class="lk-c lk-bl"></span><span class="lk-c lk-br"></span><span class="lk-ring"></span><span class="lk-tick t"></span><span class="lk-tick b"></span><span class="lk-tick l"></span><span class="lk-tick r"></span><span class="lk-dot"></span><span class="lk-lab" id="helmLockLabel">索敌中</span></div>
+            <div class="helm-tbox" id="helmTargetBox" aria-hidden="true"></div>
+            <div class="helm-reticle searching" id="helmReticle" aria-hidden="true"><span class="lk-half l"></span><span class="lk-half r"></span><span class="lk-dot"></span><span class="lk-lab" id="helmLockLabel">索敌中</span></div>
             <div class="helm-left">
               <div class="joy" id="helmJoy" role="application" aria-label="虚拟摇杆：左右转向，上下俯仰（上推爬升、下拉俯冲）">
                 <div class="joy-knob" id="helmKnob"></div>
@@ -1581,7 +1587,7 @@ body.battle-immersive-on{overflow:hidden}
   </section>
 </div>
 <div id="toast" role="status"></div>
-<script src="assets/models/asset16.js?v=20270102-055436-b7014b85"></script>
+<script src="assets/models/asset16.js?v=20270102-064412-41b5e5e3"></script>
 <script>
 "use strict";
 /* ================= 测试模式 =================
@@ -4779,7 +4785,7 @@ function helmFire(kind,fromHold){
     return false;
   }
   var target=lock||pickTarget(u,kind);
-  if(target&&h.autoLock&&!lock)u.lockTarget=target;
+  /* HELM_LOCK2 锁定只来自框内 1 秒/手动改锁，开火不偷偷改锁 */
   if(!target){
     h.fireMsg=WEAPON_DEFS[kind].name+"无可达目标，待敌防线塌陷或改锁近排";
     h.fireMsgAt=b.time;
@@ -4821,7 +4827,7 @@ function cycleHelmLock(){
   if(!foes.length){toast("敌舰已全灭，无可锁定目标");return}
   var idx=foes.indexOf(u.lockTarget);
   u.lockTarget=foes[(idx+1)%foes.length];
-  u.lockWarned=false;h.manualLock=true;
+  u.lockWarned=false;h.manualLock=true;h.cand=null;h.acquireT=0;
   battleLog("<b>"+esc(u.name)+"</b> 手动改锁定：<b>"+esc(u.lockTarget.name)+"</b>（"+
     ROW_NAMES[u.lockTarget.row]+"），自动锁定保持该目标直至击毁。","warn");
   updateHelmHud(1,true);
@@ -4897,7 +4903,11 @@ function enterHelm(unit,opts){
     /* MAIN_WEAPON_V1 左键/空格按下时捕获的主武器 kind（null=未按住）：
        松开按捕获值清除，主武器中途变化/换船不粘键，也不误停 1/2/3 */
     mainMouseKind:null,mainSpaceKind:null,
-    camYawOff:0,camPitchOff:0,camDistMul:prev?prev.camDistMul:1,
+    /* HELM_LOCK2 自由视角：camYaw/camPitch 为世界系绝对角，只由玩家鼠标/拖动改，
+       不随舰船朝向自动转向；camPitch 默认 0.46 视角相对舰船抬高 */
+    camYaw:prev?prev.camYaw:unit.heading,camPitch:prev?prev.camPitch:0.46,
+    camDistMul:prev?prev.camDistMul:1,
+    cand:null,acquireT:0,
     camPos:null,camLook:null,orbit:null,lastOrbitAt:0,
     lockT:0,fireMsg:"",fireMsgAt:-9,hudT:0};
   b.speed=1;
@@ -4911,7 +4921,7 @@ function enterHelm(unit,opts){
   $("helmBtn").innerHTML=icon("helm")+"退出操控";
   if(battleControls){battleControls.enabled=false;battleControls.autoRotate=false}
   setHelmGear(b.helm.gear,true);
-  if(b.helm.autoLock)acquireAutoLock(false);
+  /* HELM_LOCK2 不再进操控即自动锁最近敌：把敌舰放进中心框 1 秒自动锁定 */
   updateHelmHud(1,true);
   battleLog("<b>第三人称操控</b>：你已接管 <b>"+esc(unit.name)+"</b>（"+hullDef(unit.hull).name+
     "）。WASD 四向偏转、Q/E 横移、Z/C 滚转、滚轮换挡，左键/右侧武器开火"+
@@ -5054,10 +5064,8 @@ function updateHelmSystems(dt){
   if(!helmActive())return;
   var h=b.helm;
   if(!h.unit||!h.unit.alive){exitHelm("death");return}
-  h.lockT-=dt;
-  if(h.autoLock&&(!h.unit.lockTarget||!h.unit.lockTarget.alive||h.lockT<=0)){
-    acquireAutoLock(false);h.lockT=0.3;
-  }
+  /* HELM_LOCK2 框内 1 秒锁定在 updateReticleLock（渲染帧、需相机投影）里推进；
+     锁定目标死亡即清锁，不自动跳锁最近敌 */
   ["gun","missile","drone"].forEach(function(kind){
     if(h.hold[kind])helmFire(kind,true);
   });
@@ -5066,21 +5074,18 @@ function updateHelmCamera(dt,now){
   var b=state.battle;
   if(!helmActive()||!battleCamera||!window.THREE)return;
   var h=b.helm,u=h.unit;
-  if(h.orbit===null&&!helmPointerLocked()&&now-h.lastOrbitAt>2600)
-    h.camYawOff*=Math.exp(-dt*0.55); /* 环绕微调后缓慢回正舰尾；鼠标锁定时不抢视角 */
+  /* HELM_LOCK2 视野不自动转向舰船朝向：camYaw/camPitch 只由玩家控制，
+     舰船转向/俯仰时相机保持世界朝向（仅跟随舰体位置） */
   var L=shipLen3D(u.hull);
   var wx=(u.x-640)/MAP_DIV,wz=(u.y-360)/MAP_DIV;
   var wy=(u.alt||0); /* 相机跟随舰体高度，不晃动 */
-  var camHeading=u.heading+h.camYawOff;
   var dist=Math.max(34,Math.min(340,L*1.55+12))*h.camDistMul;
-  var height=dist*(0.32+h.camPitchOff);
+  var cp=Math.cos(h.camPitch),sp=Math.sin(h.camPitch);
   var desired=new THREE.Vector3(
-    wx-Math.cos(camHeading)*dist*Math.cos(u.pitch||0),
-    wy+height-Math.sin(u.pitch||0)*dist*0.35,
-    wz-Math.sin(camHeading)*dist*Math.cos(u.pitch||0));
-  var look=new THREE.Vector3(
-    wx+Math.cos(u.heading)*L*0.22,wy+L*0.05+3+Math.sin(u.pitch||0)*L*0.22,
-    wz+Math.sin(u.heading)*L*0.22);
+    wx-Math.cos(h.camYaw)*dist*cp,
+    wy+L*0.10+dist*sp, /* 视角相对舰船往上些（默认俯角约 26°，旧约 18°） */
+    wz-Math.sin(h.camYaw)*dist*cp);
+  var look=new THREE.Vector3(wx,wy+L*0.10,wz);
   if(!h.camPos){h.camPos=desired.clone();h.camLook=look.clone();
     battleCamera.position.copy(desired)}
   else{
@@ -5096,6 +5101,70 @@ function updateHelmCamera(dt,now){
     battleCamera.fov+=(targetFov-battleCamera.fov)*Math.min(1,dt*3);
     battleCamera.updateProjectionMatrix();
   }
+}
+/* HELM_LOCK2 框内索敌：敌舰中心投影进中心环内为候选（白色小方框），
+   持续在框内 1 秒自动锁定（方框旋转为橙色菱形）；出框/换候选计时清零。
+   已锁定目标保持锁定直至击毁或新候选锁满/手动改锁。 */
+var _lkV=null;
+function updateReticleLock(dt){
+  var b=state.battle;
+  if(!helmActive()||!battleCamera||!window.THREE)return;
+  var h=b.helm,u=h.unit,box=$("battle3d"),ret=$("helmReticle"),tbox=$("helmTargetBox");
+  if(!box||!ret||!tbox)return;
+  if(u.lockTarget&&!u.lockTarget.alive)u.lockTarget=null;
+  var W=box.clientWidth,H=box.clientHeight;
+  var cx=W*0.5,cy=H*0.46; /* 与 .helm-reticle left:50%/top:46% 对齐 */
+  var radius=(ret.offsetWidth||136)*0.5;
+  if(!_lkV)_lkV=new THREE.Vector3();
+  function proj(o){
+    _lkV.set((o.x-640)/MAP_DIV,o.alt||0,(o.y-360)/MAP_DIV).project(battleCamera);
+    if(_lkV.z>1||_lkV.z<-1)return null;
+    return {x:(_lkV.x*0.5+0.5)*W,y:(-_lkV.y*0.5+0.5)*H};
+  }
+  var cand=null,candPt=null,bestD=1e9;
+  if(h.autoLock){
+    aliveUnits("enemy").forEach(function(o){
+      var p=proj(o);if(!p)return;
+      var d=Math.hypot(p.x-cx,p.y-cy);
+      if(d<=radius&&d<bestD){bestD=d;cand=o;candPt=p}
+    });
+  }
+  if(cand&&cand!==u.lockTarget){
+    if(h.cand===cand)h.acquireT+=dt;
+    else{h.cand=cand;h.acquireT=0}
+    if(h.acquireT>=1){
+      u.lockTarget=cand;u.lockWarned=false;h.manualLock=false;
+      h.cand=null;h.acquireT=0;
+      battleLog("<b>"+esc(u.name)+"</b> 框内锁定 <b>"+esc(cand.name)+"</b>（"+
+        ROW_NAMES[cand.row]+"）。","warn");
+      updateHelmHud(1,true);
+    }
+  }else{h.cand=null;h.acquireT=0}
+  /* 目标框：候选索敌中=白色小方框；无候选时显示已锁定目标=橙色菱形 */
+  var show=null,showPt=null,showLocked=false;
+  if(h.cand){show=h.cand;showPt=candPt}
+  else if(u.lockTarget){show=u.lockTarget;showPt=proj(show);showLocked=true}
+  if(show&&showPt){
+    tbox.style.left=showPt.x.toFixed(1)+"px";
+    tbox.style.top=showPt.y.toFixed(1)+"px";
+    tbox.classList.add("on");
+    tbox.classList.toggle("locked",showLocked);
+  }else tbox.classList.remove("on","locked");
+  /* 环状态与标签 */
+  var lock=u.lockTarget||null;
+  ret.classList.toggle("acquiring",!!h.cand);
+  ret.classList.toggle("locked",!!lock&&!h.cand);
+  ret.classList.toggle("searching",!lock&&!h.cand);
+  ret.classList.toggle("outrange",!!lock&&!gunCanReach(u,lock));
+  ret.style.setProperty("--acq",h.cand?Math.min(1,h.acquireT).toFixed(3):"0");
+  var ll=$("helmLockLabel");
+  if(ll)ll.textContent=h.cand?("锁定中 "+Math.max(0,1-h.acquireT).toFixed(1)+"s")
+    :lock?("LOCKED · "+Math.round(Math.hypot(lock.x-u.x,lock.y-u.y)/MAP_DIV*10)+" m")
+    :(h.autoLock?"索敌中":"未锁定");
+  window.__helmLockState={cand:h.cand?h.cand.name:null,
+    acquireT:+h.acquireT.toFixed(3),locked:lock?lock.name:null,
+    camYaw:+h.camYaw.toFixed(4),camPitch:+h.camPitch.toFixed(4),
+    heading:+u.heading.toFixed(4)};
 }
 function updateHelmHud(dt,force){
   var b=state.battle;
@@ -5126,13 +5195,7 @@ function updateHelmHud(dt,force){
     Math.round((u.alt||0)*10)+" m · 俯仰 "+Math.round((u.pitch||0)*57.3)+"°"+
     (Math.abs(u.roll||0)>0.02?" · 滚转 "+Math.round(u.roll*57.3)+"°":"");
   var lock=u.lockTarget&&u.lockTarget.alive?u.lockTarget:null;
-  /* LOCK_STAR_V1 锁定框状态：索敌(青脉冲)/已锁定(橙收拢)/射程外(红橙) */
-  var _lk=$("helmReticle"),_ll=$("helmLockLabel");
-  _lk.classList.toggle("locked",!!lock);
-  _lk.classList.toggle("searching",!lock);
-  _lk.classList.toggle("outrange",!!lock&&!gunCanReach(u,lock));
-  if(_ll)_ll.textContent=lock?("LOCKED · "+Math.round(Math.hypot(lock.x-u.x,lock.y-u.y)/MAP_DIV*10)+" m")
-    :(h.autoLock?"索敌中":"未锁定");
+  /* HELM_LOCK2 环/目标框状态由 updateReticleLock 每帧写，此处不抢 */
   if(lock){
     var distM=Math.round(Math.hypot(lock.x-u.x,lock.y-u.y)/MAP_DIV*10/10)*10;
     $("helmTargetName").textContent=lock.name+" · "+ROW_NAMES[lock.row];
@@ -5147,7 +5210,7 @@ function updateHelmHud(dt,force){
     $("helmTargetShield").style.width=(lock.maxShield>0?Math.max(0,lock.shield/lock.maxShield*100):0)+"%";
   }else{
     $("helmTargetName").textContent="无锁定目标";
-    $("helmTargetSub").textContent=h.autoLock?"自动锁定索敌中…":"点敌舰锁定，或开启自动锁定";
+    $("helmTargetSub").textContent=h.autoLock?"把敌舰放进中心框 1 秒自动锁定":"点敌舰锁定，或开启自动锁定";
     $("helmTargetHp").style.width="0%";$("helmTargetShield").style.width="0%";
   }
   var autoBtn=$("helmAutoLock");
@@ -5271,7 +5334,7 @@ async function toggleBattleFullscreen(){
   if(autoBtn)autoBtn.addEventListener("click",function(){
     var b=state.battle;if(!helmActive())return;
     b.helm.autoLock=!b.helm.autoLock;
-    if(b.helm.autoLock){b.helm.manualLock=false;acquireAutoLock(true)}
+    if(b.helm.autoLock){b.helm.manualLock=false;b.helm.cand=null;b.helm.acquireT=0}
     battleLog("自动锁定<b>"+(b.helm.autoLock?"开启":"关闭")+"</b>"+
       (b.helm.autoLock&&b.helm.unit.lockTarget
         ?"：锁定 <b>"+esc(b.helm.unit.lockTarget.name)+"</b>。":"。"),"warn");
@@ -5502,10 +5565,9 @@ async function toggleBattleFullscreen(){
   document.addEventListener("mousemove",function(ev){
     if(!helmActive()||!helmPointerLocked())return;
     var h=state.battle.helm;
-    h.camYawOff=Math.max(-2.8,Math.min(2.8,
-      h.camYawOff+(ev.movementX||0)*0.0022));
-    h.camPitchOff=Math.max(-0.25,Math.min(0.65,
-      h.camPitchOff+(ev.movementY||0)*0.0016));
+    h.camYaw+=(ev.movementX||0)*0.0022; /* HELM_LOCK2 自由视角，无角度钳制 */
+    h.camPitch=Math.max(-0.08,Math.min(1.05,
+      h.camPitch+(ev.movementY||0)*0.0016));
     h.lastOrbitAt=performance.now();
   });
   document.addEventListener("mousedown",function(ev){
@@ -5831,7 +5893,7 @@ function endDrag(commit){
       }
       var hu=pickBattleUnit(ev.clientX,ev.clientY);
       if(hu&&hu.side==="enemy"){
-        h.unit.lockTarget=hu;h.unit.lockWarned=false;h.manualLock=true;
+        h.unit.lockTarget=hu;h.unit.lockWarned=false;h.manualLock=true;h.cand=null;h.acquireT=0;
         battleLog("<b>"+esc(h.unit.name)+"</b> 手动改锁定：<b>"+esc(hu.name)+"</b>（"+
           ROW_NAMES[hu.row]+"），自动锁定保持该目标直至击毁。","warn");
         updateHelmHud(1,true);
@@ -5884,8 +5946,8 @@ function endDrag(commit){
       if(h.orbit&&h.orbit.id===ev.pointerId){
         var dx=ev.clientX-h.orbit.x,dy=ev.clientY-h.orbit.y;
         h.orbit.x=ev.clientX;h.orbit.y=ev.clientY;
-        h.camYawOff=Math.max(-1.25,Math.min(1.25,h.camYawOff+dx*0.005));
-        h.camPitchOff=Math.max(-0.14,Math.min(0.52,h.camPitchOff+dy*0.003));
+        h.camYaw+=dx*0.005; /* HELM_LOCK2 拖动环绕同为自由视角 */
+        h.camPitch=Math.max(-0.08,Math.min(1.05,h.camPitch+dy*0.003));
         h.lastOrbitAt=performance.now();
       }
       return;
@@ -5940,7 +6002,7 @@ function endDrag(commit){
   box.addEventListener("dblclick",function(){
     if(helmActive()){
       var h=state.battle.helm;
-      h.camYawOff=0;h.camPitchOff=0;h.camDistMul=1; /* 双击回正舰尾视角 */
+      h.camYaw=h.unit.heading;h.camPitch=0.46;h.camDistMul=1; /* 双击手动回正舰尾上方视角 */
     }
   });
 })();
@@ -10433,7 +10495,8 @@ function renderBattle3D(now,dt){
   var b=state.battle,t=now*0.001;
   if(helmActive()){
     battleControls.autoRotate=false;
-    updateHelmCamera(dt,now); /* 第三人称跟随：舰尾上方，可环绕微调 */
+    updateHelmCamera(dt,now); /* HELM_LOCK2 自由视角跟随舰体位置 */
+    updateReticleLock(dt); /* 框内 1 秒锁定 + 目标框投影 */
     updateHelmHud(dt,false);
   }else{
     if(b.running&&b.viewMode==="persp"&&!battleControls.autoRotate&&now-battleIdleAt>8000)battleControls.autoRotate=true;
