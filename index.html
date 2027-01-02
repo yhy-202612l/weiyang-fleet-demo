@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>未央舰队 Demo</title>
-<meta name="weiyang-build" content="20270102-110842-edbe7f45"><!-- weiyang-build:20270102-110842-edbe7f45 -->
+<meta name="weiyang-build" content="20270102-112148-3a63d776"><!-- weiyang-build:20270102-112148-3a63d776 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -1527,6 +1527,7 @@ body.battle-immersive-on{overflow:hidden}
         <span class="view-btns" role="group" aria-label="战斗视角"><button data-bview="persp" class="on">透视</button><button data-bview="top">俯视</button><button data-bview="side">侧视</button></span>
         <label><input type="checkbox" id="showRange" checked> 显示射程</label>
         <label><input type="checkbox" id="showHpBar" checked> 显示血条</label>
+        <label><input type="checkbox" id="showDmgFloat" checked> 显示伤害跳字</label>
         <button class="ctl-btn" id="pauseBtn"><svg class="icon" aria-hidden="true"><use href="#icon-pause"/></svg>暂停</button>
         <button class="ctl-btn" id="speedBtn"><img class="icon icon-png" src="assets/ui/img_arrows_go.png" alt="" aria-hidden="true">速度 ×1</button>
         <button class="ctl-btn fs-entry" id="battleFsBtn" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-expand"/></svg><span id="battleFsLabel">一键全屏</span></button>
@@ -1611,7 +1612,7 @@ body.battle-immersive-on{overflow:hidden}
   </section>
 </div>
 <div id="toast" role="status"></div>
-<script src="assets/models/asset16.js?v=20270102-110842-edbe7f45"></script>
+<script src="assets/models/asset16.js?v=20270102-112148-3a63d776"></script>
 <script>
 "use strict";
 /* ================= 测试模式 =================
@@ -4141,7 +4142,7 @@ function dealDamage(target,dmg,source,kind,altCtl){
     }
   }
   if(remaining>0)target.hp-=remaining;
-  b.floaters.push({x:target.x+(Math.random()-0.5)*50,y:target.y-52,
+  if(dmgFloatVisible())b.floaters.push({kind:"dmg",x:target.x+(Math.random()-0.5)*50,y:target.y-52,
     text:"-"+Math.round(dmg)+(crit?" 暴击":""),life:0.95,
     color:crit?"#ffd28a":(shieldHit>=dmg?"#7fd8ff":(target.side==="player"?"#ff9d94":"#ffb38f"))});
   /* 高度修正提示（偶尔、不刷屏）：惩罚≥8% 且涉及我方时，飘字+日志说明原因，
@@ -4723,6 +4724,27 @@ function hpBarVisible(){return showHpBarState}
     showHpBarState=!!cb.checked;
     panel.classList.toggle("hide-hpbar",!showHpBarState);
     try{window.localStorage.setItem("weiyang_show_hpbar",showHpBarState?"1":"0")}catch(e){}
+  });
+})();
+
+/* ================= 显示伤害跳字开关 DMG_FLOAT_V1 =================
+   默认开；偏好存 localStorage（weiyang_show_dmgfloat），加载时恢复，
+   不可用时静默降级默认开。只门控伤害数字（含暴击）飘字；
+   闪避/维修/高度火控提示保留。关时清掉场上残留伤害跳字。 */
+var showDmgFloatState=true;
+function dmgFloatVisible(){return showDmgFloatState}
+(function initDmgFloatToggle(){
+  var cb=$("showDmgFloat");if(!cb)return;
+  var saved=null;
+  try{saved=window.localStorage.getItem("weiyang_show_dmgfloat")}catch(e){saved=null}
+  showDmgFloatState=saved===null?true:saved!=="0";
+  cb.checked=showDmgFloatState;
+  cb.addEventListener("change",function(){
+    showDmgFloatState=!!cb.checked;
+    try{window.localStorage.setItem("weiyang_show_dmgfloat",showDmgFloatState?"1":"0")}catch(e){}
+    var b=state.battle;
+    if(b&&!showDmgFloatState)
+      b.floaters=b.floaters.filter(function(f){return f.kind!=="dmg"});
   });
 })();
 
