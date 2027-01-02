@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>未央舰队 Demo</title>
-<meta name="weiyang-build" content="20270102-095114-559e5376"><!-- weiyang-build:20270102-095114-559e5376 -->
+<meta name="weiyang-build" content="20270102-100504-24e9f193"><!-- weiyang-build:20270102-100504-24e9f193 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -1221,13 +1221,14 @@ body.battle-immersive-on{overflow:hidden}
   color:var(--ui-text-2);font-weight:900;font-size:13px;min-height:40px;padding:0 13px;
   clip-path:var(--chamfer-sm);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .helm-topbtns button:hover{border-color:var(--ui-cyan-line);color:var(--ui-cyan-hi)}
-/* RETICLE2 瞄准框：外层白色细线折线括号=实际锁定范围；内层双弧略大于旧环，
-   左=本舰血量(白粗线+细灰斜杠) 右=本舰护盾(浅蓝粗线)，弧长随量、底部锚定顶部消退 */
-.helm-reticle{position:absolute;left:50%;top:46%;width:187px;height:158px;
+/* RETICLE_V6 瞄准框(v6示意图)：外层白色细线折线括号横向拉长1.3倍=实际锁定范围；
+   内层双弧外扩，左=本舰血量(白粗线+径向灰线,不超出白条) 右=本舰护盾(浅蓝粗线)；
+   无中心白点，锁定中内部空白，锁定后白十字+红小圈(圈在十字上层) */
+.helm-reticle{position:absolute;left:50%;top:46%;width:244px;height:158px;
   transform:translate(-50%,-50%);opacity:.95;pointer-events:none;
   --lk:rgba(255,255,255,.92);transition:opacity .25s}
 .helm-reticle svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.helm-reticle .lk-outer{fill:none;stroke:#fff;stroke-width:2.2;stroke-linejoin:miter;
+.helm-reticle .lk-outer{fill:none;stroke:#fff;stroke-width:1.8;stroke-linejoin:miter;
   opacity:.92;filter:drop-shadow(0 0 2px rgba(0,0,0,.55));
   transition:transform .3s cubic-bezier(.2,.9,.3,1.15),opacity .25s}
 .helm-reticle .lk-track{fill:none;stroke-width:6.5;stroke-linecap:butt}
@@ -1236,8 +1237,12 @@ body.battle-immersive-on{overflow:hidden}
 .helm-reticle .lk-arc{fill:none;stroke-width:6.5;stroke-linecap:butt;
   transition:stroke-dasharray .18s linear}
 .helm-reticle .lk-arc.sh{stroke:#8fd8ff;filter:drop-shadow(0 0 4px rgba(110,200,255,.45))}
-.helm-reticle .lk-dot{position:absolute;left:50%;top:50%;width:4px;height:4px;border-radius:50%;
-  background:var(--lk);transform:translate(-50%,-50%);box-shadow:0 0 6px var(--lk)}
+.helm-reticle .lk-arc.hp{stroke:#f5f7fa}
+.helm-reticle .lk-tick{stroke:#8b949e;stroke-width:1.6;stroke-linecap:butt}
+.helm-reticle .lk-center{display:none}
+.helm-reticle.locked .lk-center{display:block}
+.helm-reticle .lk-cross{stroke:#fff;stroke-width:1.15;stroke-linecap:butt}
+.helm-reticle .lk-ring{fill:none;stroke:#ff2d2d;stroke-width:1.15}
 .helm-reticle .lk-lab{position:absolute;left:50%;top:calc(100% + 4px);transform:translateX(-50%);
   font-size:11px;letter-spacing:.18em;color:var(--lk);white-space:nowrap;
   text-shadow:0 1px 4px rgba(0,0,0,.9);font-weight:700}
@@ -1252,7 +1257,7 @@ body.battle-immersive-on{overflow:hidden}
 .helm-reticle.locked .lk-outer.l{transform:translateX(6px)}
 .helm-reticle.locked .lk-outer.r{transform:translateX(-6px)}
 .helm-reticle.outrange .lk-lab{color:#ff9d8a}
-@media (max-width:640px){.helm-reticle{width:150px;height:127px}
+@media (max-width:640px){.helm-reticle{width:196px;height:127px}
   .helm-reticle .lk-lab{font-size:10px}}
 /* HELM_LOCK2 目标框：选择中白色小方框框住敌舰中心，锁定后旋转为橙色菱形 */
 .helm-tbox{position:absolute;left:0;top:0;width:36px;height:36px;margin:-18px 0 0 -18px;
@@ -1535,7 +1540,7 @@ body.battle-immersive-on{overflow:hidden}
               <button type="button" id="helmExitBtn"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg>退出操控</button>
             </div>
             <div class="helm-tbox" id="helmTargetBox" aria-hidden="true"></div>
-            <div class="helm-reticle searching" id="helmReticle" aria-hidden="true"><svg viewBox="0 0 260 220" aria-hidden="true"><defs><pattern id="hpHatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="#f5f7fa"/><rect width="1.3" height="9" fill="#8b949e"/></pattern></defs><path class="lk-track hp" d="M81.8 178.8 A84 84 0 0 1 81.8 41.2"/><path class="lk-track sh" d="M178.2 178.8 A84 84 0 0 0 178.2 41.2"/><path class="lk-arc hp" id="helmArcHp" pathLength="100" stroke="url(#hpHatch)" stroke-dasharray="100 100" d="M81.8 178.8 A84 84 0 0 1 81.8 41.2"/><path class="lk-arc sh" id="helmArcShield" pathLength="100" stroke-dasharray="100 100" d="M178.2 178.8 A84 84 0 0 0 178.2 41.2"/><path class="lk-outer l" d="M61 28 L28 61 L28 159 L61 192"/><path class="lk-outer r" d="M199 28 L232 61 L232 159 L199 192"/></svg><span class="lk-dot"></span><span class="lk-lab" id="helmLockLabel">索敌中</span></div>
+            <div class="helm-reticle searching" id="helmReticle" aria-hidden="true"><svg viewBox="0 0 340 220" aria-hidden="true"><path class="lk-track hp" d="M118.4 183.7 A90 90 0 0 1 118.4 36.3"/><path class="lk-track sh" d="M221.6 183.7 A90 90 0 0 0 221.6 36.3"/><path class="lk-arc hp" id="helmArcHp" pathLength="100" stroke-dasharray="100 100" d="M118.4 183.7 A90 90 0 0 1 118.4 36.3"/><g id="helmHpTicks"><line class="lk-tick" data-a="128.5" x1="115.5" y1="178.6" x2="112.5" y2="182.3"/><line class="lk-tick" data-a="135.5" x1="107.5" y1="171.4" x2="104.1" y2="174.8"/><line class="lk-tick" data-a="142.5" x1="100.5" y1="163.3" x2="96.7" y2="166.2"/><line class="lk-tick" data-a="149.5" x1="94.5" y1="154.5" x2="90.4" y2="156.9"/><line class="lk-tick" data-a="156.5" x1="89.7" y1="144.9" x2="85.3" y2="146.8"/><line class="lk-tick" data-a="163.5" x1="86.0" y1="134.9" x2="81.4" y2="136.2"/><line class="lk-tick" data-a="170.5" x1="83.6" y1="124.5" x2="78.9" y2="125.3"/><line class="lk-tick" data-a="177.5" x1="82.5" y1="113.8" x2="77.7" y2="114.0"/><line class="lk-tick" data-a="184.5" x1="82.7" y1="103.1" x2="77.9" y2="102.8"/><line class="lk-tick" data-a="191.5" x1="84.2" y1="92.5" x2="79.5" y2="91.6"/><line class="lk-tick" data-a="198.5" x1="86.9" y1="82.2" x2="82.4" y2="80.7"/><line class="lk-tick" data-a="205.5" x1="90.9" y1="72.3" x2="86.6" y2="70.2"/><line class="lk-tick" data-a="212.5" x1="96.1" y1="62.9" x2="92.1" y2="60.4"/><line class="lk-tick" data-a="219.5" x1="102.4" y1="54.3" x2="98.7" y2="51.2"/><line class="lk-tick" data-a="226.5" x1="109.7" y1="46.5" x2="106.4" y2="43.0"/><line class="lk-tick" data-a="233.5" x1="117.9" y1="39.6" x2="115.0" y2="35.7"/></g><path class="lk-arc sh" id="helmArcShield" pathLength="100" stroke-dasharray="100 100" d="M221.6 183.7 A90 90 0 0 0 221.6 36.3"/><path class="lk-outer l" d="M80.3 28 L37.4 61 L37.4 159 L80.3 192"/><path class="lk-outer r" d="M259.7 28 L302.6 61 L302.6 159 L259.7 192"/><g class="lk-center" id="helmCenterMark"><line class="lk-cross" x1="159.9" y1="110" x2="180.1" y2="110"/><line class="lk-cross" x1="170" y1="99.9" x2="170" y2="120.1"/><circle class="lk-ring" cx="170" cy="110" r="5.1"/></g></svg><span class="lk-lab" id="helmLockLabel">索敌中</span></div>
             <div class="helm-left">
               <div class="joy" id="helmJoy" role="application" aria-label="虚拟摇杆：左右转向，上下俯仰（上推爬升、下拉俯冲）">
                 <div class="joy-knob" id="helmKnob"></div>
@@ -1590,7 +1595,7 @@ body.battle-immersive-on{overflow:hidden}
   </section>
 </div>
 <div id="toast" role="status"></div>
-<script src="assets/models/asset16.js?v=20270102-095114-559e5376"></script>
+<script src="assets/models/asset16.js?v=20270102-100504-24e9f193"></script>
 <script>
 "use strict";
 /* ================= 测试模式 =================
@@ -5131,7 +5136,7 @@ function updateReticleLock(dt){
   if(u.lockTarget&&!u.lockTarget.alive)u.lockTarget=null;
   var W=box.clientWidth,H=box.clientHeight;
   var cx=W*0.5,cy=H*0.46; /* 与 .helm-reticle left:50%/top:46% 对齐 */
-  var radius=(ret.offsetWidth||187)*(102/260); /* RETICLE2 外层括号为实际锁定范围 */
+  var radius=(ret.offsetWidth||244)*(132.6/340); /* RETICLE_V6 外层括号(横向1.3倍)为实际锁定范围 */
   if(!_lkV)_lkV=new THREE.Vector3();
   function proj(o){
     _lkV.set((o.x-640)/MAP_DIV,o.alt||0,(o.y-360)/MAP_DIV).project(battleCamera);
@@ -5179,6 +5184,11 @@ function updateReticleLock(dt){
   var shFrac=u.maxShield>0?Math.max(0,Math.min(1,u.shield/u.maxShield)):0;
   var arcHp=$("helmArcHp"),arcSh=$("helmArcShield");
   if(arcHp)arcHp.style.strokeDasharray=(hpFrac*100).toFixed(1)+" 100";
+  var tickG=$("helmHpTicks"); /* RETICLE_V6 径向灰线只落在已填充白条内 */
+  if(tickG){var maxA=125+110*hpFrac;
+    for(var ti=0;ti<tickG.children.length;ti++)
+      tickG.children[ti].style.display=
+        (+tickG.children[ti].getAttribute("data-a")<=maxA)?"":"none";}
   if(arcSh)arcSh.style.strokeDasharray=(shFrac*100).toFixed(1)+" 100";
   var ll=$("helmLockLabel");
   if(ll)ll.textContent=h.cand?("锁定中 "+Math.max(0,1-h.acquireT).toFixed(1)+"s")
