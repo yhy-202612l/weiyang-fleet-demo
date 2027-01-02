@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>未央舰队 Demo</title>
-<meta name="weiyang-build" content="20270102-003431-9acd643b"><!-- weiyang-build:20270102-003431-9acd643b -->
+<meta name="weiyang-build" content="20270102-021914-9f4ba155"><!-- weiyang-build:20270102-021914-9f4ba155 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -1479,7 +1479,7 @@ body.battle-immersive-on{overflow:hidden}
         <button class="ctl-btn" id="retreatBtn"><svg class="icon" aria-hidden="true"><use href="#icon-retreat"/></svg>撤退</button>
       </div>
       <div class="battle-stage">
-        <div id="battle3d" aria-label="3D 舰队指挥画面：点击舰船选中，拖动虚影设定航迹，拖空白处旋转镜头；第三人称操控时左侧摇杆转向油门、换挡定速，右侧武器开火">
+        <div id="battle3d" aria-label="3D 舰队指挥画面：点击舰船选中，拖动虚影设定航迹，拖空白处旋转镜头；第三人称操控时 WASD 四向偏转、Q/E 横移、Z/C 滚转、滚轮换挡、鼠标转视角、左键主炮，触控左侧摇杆转向俯仰、右侧武器开火">
           <div class="battle-hud3d"><span class="ally" id="hudAlly"></span><span class="clock" id="hudClock"></span><span class="foe" id="hudFoe"></span></div>
           <div id="battleLabels"></div>
           <div class="ship-ctl" id="shipCtl" hidden></div>
@@ -1533,7 +1533,7 @@ body.battle-immersive-on{overflow:hidden}
                   <span class="w-name">主炮</span><span class="w-cd">就绪</span></button>
               </div>
             </div>
-            <div class="helm-hint">W/S 换挡 · A/D 转向 · 摇杆上下俯仰爬升/俯冲（R/C 同效）· Shift 油门微调 · 1/2/3 武器（可按住）· F 自动锁定 · Q 切换锁定 · 拖画面环绕 · Esc 退出</div>
+            <div class="helm-hint">WASD 偏转 · Q/E 横移 · Z/C 滚转 · 滚轮换挡 · 鼠标视角 · 左键主炮 · Esc 退出全屏</div>
           </div>
         </div>
         <div class="result-overlay" id="resultOverlay"><div class="result-card" id="resultCard"></div></div>
@@ -1547,7 +1547,7 @@ body.battle-immersive-on{overflow:hidden}
         <b>1 · 设计：</b>在船厂选舰体、装模块，属性与造价实时计算；槽位与能源是硬约束，引擎和装甲会改变航速。<br>
         <b>2 · 建造编队：</b>保存设计后建造舰船，编入前/中/后三排（每排不限数量，舰队总指挥值上限 420，单舰指挥值：护卫 3–5、驱逐 6–12、巡洋 16–20、战巡 28–35、航母 40–55、战列舰 55，随模块配置在区间内浮动），拖拽调整排位：前排承伤权重 60、中排 30、后排 10，射程决定能打到敌方哪几排。工业舰的货舱能提高战后回收，维修站自动奶队友。<br>
         <b>3 · 作战：</b>测试版 6 个节点全部开放（含终局战列舰 Boss）。全舰耐久与护盾已全面上调（双方等比、维修量同步），交火更持久、齐射轮次更多。战场尺度已放大：场地与射程 ×10（双方舰首间距 9 千米，主炮射程 9.5–15.2 千米，面板以 km 显示）、舰船间距 ×2，舰船不再闲置晃动，极速/加速度/转向全面加强；滚轮或双指可从全场视角拉近单舰。无人机环绕半径与机体尺寸按母舰舰长适配、出击半径约主炮射程 1.5 倍；维修站只支援半径内友军（5.1 km 起、每级 +0.9 km，选中维修舰可见绿色支援圈），维修无人机沿光束往返。舰船可三维机动变换高度（±3.2 km）：敌舰会自动变换高度层，选中己舰可用面板「爬升/下降/回基准层」调高，舰首俯仰随之变化。高度差有战术代价：与目标高差≤600m无惩罚，超出后主炮有效伤害每100m约−0.6%（高差项封顶−18%），炮线被中间舰（友/敌）挡住且其高度接近炮线时再减伤（遮挡封顶−15%，总修正不低于−25%）；导弹/无人机修正×0.4/×0.2。选中舰面板与第三人称锁定栏实时显示双方高差与当前修正，贴近目标高度层可消除高差惩罚。关卡敌方指挥值逐关递增（6→24→60→150→300→420），终局为满编舰队。战斗中可操控单舰：点击己方舰船选中，拖动其虚影设定移动轨迹点（Shift 拖动追加航迹点），舰船沿轨迹机动、姿态喷口（RCS）随转向与加减速喷气；选中后点敌舰改锁定目标，面板可下达开火/停火/集火齐射。顶部可切换透视/俯视/侧视三视图，拖动空白处旋转镜头、滚轮缩放，护盾先于舰体承伤。<br>
-        <b>4 · 全屏第三人称操控：</b>战斗顶栏「一键全屏」放大战斗画面并尝试锁定横屏（不支持全屏的浏览器自动切换沉浸式铺满）；「第三人称操控」直接接管选中舰（未选中则接管第一艘），相机跟随舰尾上方、拖画面可环绕微调。左侧虚拟摇杆左右转向、上下俯仰（上推抬首爬升、下拉压首俯冲，舰首指向与高度同步改变，键盘 R/C 同效，Shift 微调油门），换挡分倒车/停船/低速/巡航/全速；右侧主炮/导弹/无人机各自开火并显示冷却（可按住连发），自动锁定按最近与威胁选目标并保持，点敌舰或「切换锁定」可手动改锁。键盘 WASD 换挡转向、1/2/3 武器、F 自动锁定、Q 切换锁定、Esc 退出操控回舰队视角；操控中武器改为手动开火，RCS 随转向与加减速喷气。<br>
+        <b>4 · 全屏第三人称操控：</b>战斗顶栏「一键全屏」放大战斗画面并尝试锁定横屏（不支持全屏的浏览器自动切换沉浸式铺满）；「第三人称操控」直接接管选中舰（未选中则接管第一艘），相机跟随舰尾上方、拖画面可环绕微调。键鼠：WASD（或方向键）舰船向四方向偏转（W 抬首爬升、S 压首俯冲、A/D 左右转），Q/E 左右横移，Z/C 左右滚转（松开自动回平），滚轮调节出力档位（倒车/停船/低速/巡航/全速，Ctrl+滚轮缩放视角），Shift 油门微调；全屏后默认隐藏鼠标（pointer lock），移动鼠标即转视角，左键主炮开火（可按住连发），Esc 退出全屏（非全屏时 Esc 退出操控），1/2/3 主炮/导弹/无人机、F 自动锁定、Tab 切换锁定。触控：左侧虚拟摇杆左右转向、上下俯仰，换挡按钮定速，右侧武器开火。自动锁定按最近与威胁选目标并保持；操控中武器改为手动开火，RCS 随转向与加减速喷气。<br>
         <b>5 · 测试版：</b>全部舰船与模块解锁，建造、改装、维修免扣费即时完成（造价仍显示）；胜利奖励照常结算。舰船损伤会保留，编队页一键免费全队维修。未央方舰型已扩充：护航/护卫/驱逐/巡洋各 4 型、战巡 2 型、航母 3 型（另工业舰），新增 14 型种子图纸已预置设计库，指挥值与同级同区间。<br>
         <b>6 · 横竖屏：</b>手机点顶栏「横屏 / 竖屏」可切换方向（支持的浏览器会全屏锁定，不支持时旋转设备即可）；横屏船厂三栏、战斗宽幅，竖屏单列堆叠，拖虚影等触控两种方向都能用。
       </div>
@@ -1555,7 +1555,7 @@ body.battle-immersive-on{overflow:hidden}
   </section>
 </div>
 <div id="toast" role="status"></div>
-<script src="assets/models/asset16.js?v=20270102-003431-9acd643b"></script>
+<script src="assets/models/asset16.js?v=20270102-021914-9f4ba155"></script>
 <script>
 "use strict";
 /* ================= 测试模式 =================
@@ -3349,7 +3349,7 @@ function startBattle(nodeIdx){
   battleLog("双方按前/中/后排站位对峙：承伤权重 60/30/10，射程决定可达敌排，无人机不受排位限制。我方 "+ships.length+" 艘 · 指挥值 "+fleetCommand()+" / "+FLEET_COMMAND_CAP+"。战场约 "+((ext.maxX-ext.minX)/100).toFixed(1)+" × "+((ext.maxZ-ext.minZ)/100).toFixed(1)+" 千米（场地与射程 ×10、舰船间距 ×2），双方舰首间距 9 千米，排距按舰体尺寸动态求解防穿模（我方纵深约 "+(pLayout.depth/100).toFixed(1)+" 千米、敌方约 "+(eLayout.depth/100).toFixed(1)+" 千米）。滚轮/双指缩放可拉近单舰。");
   battleLog("<b>单舰操控：</b>点击己方舰船选中，拖动虚影设定移动轨迹（Shift 拖动追加航迹点）；选中后点敌舰改锁定目标；面板可开火/停火/集火。顶部切换透视/俯视/侧视，拖动空白处旋转镜头。全舰耐久与护盾已全面上调，交火更持久。","warn");
   battleLog("<b>高度轴火控：</b>与目标高差 ≤600 米无惩罚，超出后主炮有效伤害每 100 米约 -0.6%（高差项封顶 -18%）；中间舰（友/敌）挡住炮线且高度接近炮线时再减伤（遮挡封顶 -15%，总修正不低于 -25%），导弹/无人机受影响较小。选中己舰或锁定目标即可在面板看双方高差与当前修正，贴近目标高度层可消除高差惩罚。","warn");
-  battleLog("<b>全屏第三人称：</b>顶栏「一键全屏」放大战斗并尝试横屏；「第三人称操控」接管单舰——左摇杆转向/俯仰（上推爬升、下拉俯冲）、换挡（倒车/停船/低速/巡航/全速），右侧主炮/导弹/无人机手动开火，自动锁定可选最近/威胁目标，WASD 与触控均可，Esc 退出回舰队视角。","warn");
+  battleLog("<b>全屏第三人称：</b>顶栏「一键全屏」放大战斗并尝试横屏；「第三人称操控」接管单舰——WASD 四向偏转、Q/E 横移、Z/C 滚转、滚轮换挡，全屏后鼠标隐藏移动转视角、左键主炮，Esc 退出全屏；触控摇杆/武器组照常。","warn");
   ships.forEach(function(ship){
     var row=ship.row,tier=rangeTier(ship.modules,ship.stats);
     if(!reachableRows(row,tier,[0,1,2]).length)
@@ -4118,12 +4118,16 @@ function hpBarVisible(){return showHpBarState}
 /* ================= 战斗全屏 + 第三人称操控（helm） =================
    一键全屏：战斗面板 requestFullscreen + 横屏锁定尝试，退出恢复；
    浏览器/内嵌框架拒绝时退化为沉浸式铺满视口（仍可一键退出）。
-   第三人称操控：接管单舰后相机跟随舰尾上方（拖画面环绕微调、
-   滚轮/双指缩放距离），左侧摇杆转向+俯仰、换挡定速，
-   右侧主炮/导弹/无人机独立手动开火（冷却显示、可按住连发），
-   自动锁定按最近/威胁选目标并保持，点敌舰或切换锁定手动改锁。
-   触控、鼠标与 WASD/1/2/3/F/Q/Esc 均可操作；RCS 随转向与
-   加减速喷气；退出操控回舰队视角，舰船以当前位置为新站位。 */
+   第三人称操控：接管单舰后相机跟随舰尾上方，左侧摇杆转向+俯仰、
+   换挡定速，右侧主炮/导弹/无人机独立手动开火（冷却显示、可按住
+   连发），自动锁定按最近/威胁选目标并保持，点敌舰或切换锁定改锁。
+   键鼠（HELM_CTL_V2）：WASD/方向键四向偏转（W 抬首 S 压首 A/D
+   左右转），Q/E 左右横移，Z/C 左右滚转（松开自动回平），滚轮调
+   出力档位（Ctrl+滚轮缩放视角），全屏后默认 pointer lock 隐藏
+   鼠标、移动鼠标转视角、左键主炮开火（可按住），Esc 退出全屏
+   （非全屏时 Esc 退出操控）；1/2/3 武器、F 自动锁定、Tab 切锁。
+   触控摇杆/武器组不变；RCS 随转向与加减速喷气；退出操控回舰队
+   视角，舰船以当前位置为新站位。 */
 var HELM_GEARS=[
   {name:"倒车",frac:-0.32},{name:"停船",frac:0},{name:"低速",frac:0.34},
   {name:"巡航",frac:0.68},{name:"全速",frac:1}];
@@ -4252,6 +4256,40 @@ function setHelmGear(idx,quiet){
     el.classList.toggle("on",+el.dataset.gear===idx)});
   updateHelmHud(1,true);
 }
+/* ---- pointer lock 鼠标视角（HELM_CTL_V2）----
+   全屏操控时默认锁定并隐藏鼠标，移动转视角、左键主炮；锁定失败
+   （内嵌框架/权限/冷却）静默降级为拖画面环绕，点画面可重试。
+   Esc 在锁定态由浏览器先解除锁定：pointerlockchange 里顺势退出
+   全屏，实现「Esc 退出全屏」（操控保留，点画面可重新锁定）。 */
+var helmLockWanted=false,helmLockSuppress=false,helmLockAt=0;
+function helmPointerLocked(){
+  var box=$("battle3d");
+  return !!(box&&(document.pointerLockElement===box||
+    document.webkitPointerLockElement===box));
+}
+function helmMouseCapable(){
+  return !!(window.matchMedia&&
+    window.matchMedia("(hover:hover) and (pointer:fine)").matches);
+}
+function requestHelmPointerLock(){
+  var box=$("battle3d");
+  if(!box||!helmActive()||!isBattleFullscreen()||helmPointerLocked())return;
+  if(!helmMouseCapable())return; /* 触控设备不锁，摇杆照常 */
+  var req=box.requestPointerLock||box.webkitRequestPointerLock;
+  if(!req)return;
+  helmLockWanted=true;helmLockAt=performance.now();
+  try{
+    var p=req.call(box);
+    if(p&&p.catch)p.catch(function(){helmLockWanted=false});
+  }catch(e){helmLockWanted=false}
+}
+function releaseHelmPointerLock(suppress){
+  helmLockWanted=false;
+  if(suppress)helmLockSuppress=true;
+  try{
+    if(helmPointerLocked()&&document.exitPointerLock)document.exitPointerLock();
+  }catch(e){}
+}
 function enterHelm(unit,opts){
   var b=state.battle;
   if(!b||!b.running||b.finished){toast("先在星图选择节点出击，再进入第三人称操控");return}
@@ -4291,15 +4329,17 @@ function enterHelm(unit,opts){
   if(b.helm.autoLock)acquireAutoLock(false);
   updateHelmHud(1,true);
   battleLog("<b>第三人称操控</b>：你已接管 <b>"+esc(unit.name)+"</b>（"+hullDef(unit.hull).name+
-    "）。左摇杆转向/俯仰（上推爬升、下拉俯冲）、换挡定速，右侧武器手动开火"+
+    "）。WASD 四向偏转、Q/E 横移、Z/C 滚转、滚轮换挡，左键/右侧武器开火"+
     (b.helm.autoLock&&unit.lockTarget?"，自动锁定 <b>"+esc(unit.lockTarget.name)+"</b>":"")+
     "；退出操控回舰队视角。","warn");
   var needFs=!prev&&!(opts&&opts.noFs)&&!isBattleFullscreen();
   var fsPromise=needFs?ensureBattleFullscreen():Promise.resolve("already");
   fsPromise.then(function(mode){
+    /* 全屏就绪后默认隐藏鼠标进入视角控制；失败降级拖画面环绕 */
+    requestHelmPointerLock();
     toast(mode==="immersive"
       ?"浏览器未开放真全屏，已切换<b>沉浸式全屏</b>操控 <b>"+esc(unit.name)+"</b>（横屏效果最佳）"
-      :"第三人称操控 <b>"+esc(unit.name)+"</b>：摇杆转向油门 · 换挡定速 · 右侧武器开火");
+      :"第三人称操控 <b>"+esc(unit.name)+"</b>：WASD 偏转 · 鼠标转视角 · 左键主炮 · 滚轮换挡");
   });
 }
 function reframeBattleToUnits(){
@@ -4340,6 +4380,7 @@ function reframeBattleToUnits(){
 function exitHelm(reason){
   var b=state.battle,panel=$("battlePanel");
   var was=helmActive();
+  releaseHelmPointerLock(true); /* 程序化解除不触发 Esc 退全屏链 */
   if(b&&b.helm){
     var u=b.helm.unit;
     if(u&&u.alive&&reason!=="finish"){u.anchorX=u.x;u.homeY=u.y;u.waypoints=[];u.altGoal=u.alt}
@@ -4376,8 +4417,11 @@ function helmMove(u,dt){
   var b=state.battle,h=b.helm;
   var turnIn=Math.max(-1,Math.min(1,
     h.joy.x+(h.keys.d?1:0)-(h.keys.a?1:0)));
-  var trim=h.keys.shift?0.45:0; /* 油门微调改 Shift；摇杆上下改为俯仰 */
-  var pitchIn=Math.max(-1,Math.min(1,-h.joy.y+(h.keys.r?1:0)-(h.keys.c?1:0)));
+  var trim=h.keys.shift?0.45:0; /* 油门微调 Shift */
+  /* WASD 四向偏转：W 抬首、S 压首（与摇杆上下同义），A/D 左右转 */
+  var pitchIn=Math.max(-1,Math.min(1,-h.joy.y+(h.keys.w?1:0)-(h.keys.s?1:0)));
+  var strafeIn=(h.keys.e?1:0)-(h.keys.q?1:0); /* Q 左移 / E 右移 */
+  var rollIn=(h.keys.c?1:0)-(h.keys.z?1:0);   /* Z 左滚 / C 右滚 */
   var maxSpd=u.stats.speed*3.6; /* 机动加强：全速约旧版 2.1 倍，适配 10 倍场地 */
   var desired=maxSpd*Math.max(-0.48,Math.min(1.14,
     HELM_GEARS[h.gear].frac+trim*0.38));
@@ -4385,13 +4429,21 @@ function helmMove(u,dt){
   var prevVx=u.vx,prevVy=u.vy;
   if(u.helmFwd===undefined){u.helmFwd=0;u.helmLat=0}
   u.helmFwd+=Math.max(-accelCap*dt,Math.min(accelCap*dt,desired-u.helmFwd));
-  u.helmLat*=Math.exp(-dt*2.6); /* 横移衰减更快，航向更跟手 */
+  /* Q/E 横向平移：侧推逼近目标横速（极速 42%），松开快速衰减；
+     helmLat 正值 = 右舷方向（速度分解见下 vx/vy） */
+  var latDesired=strafeIn*maxSpd*0.42;
+  u.helmLat+=Math.max(-accelCap*0.85*dt,
+    Math.min(accelCap*0.85*dt,latDesired-u.helmLat));
+  if(!strafeIn)u.helmLat*=Math.exp(-dt*2.6);
+  /* Z/C 滚转：按住压到 ±0.55 rad 坡度，松开自动回平 */
+  var rollTarget=rollIn*0.55;
+  u.roll=(u.roll||0)+(rollTarget-(u.roll||0))*Math.min(1,dt*3.2);
   var len=hullDef(u.hull).len;
   var maxTurn=len>=1600?0.28:(len>=700?0.46:(len>=300?0.70:1.0));
   var speedFactor=0.45+0.55*Math.min(1,Math.abs(u.helmFwd)/Math.max(1,maxSpd)+0.2);
   var turn=turnIn*maxTurn*speedFactor*dt;
   u.heading+=turn;u.turnRate=dt>0?turn/dt:0;
-  /* 俯仰转向：摇杆上推抬首爬升、下拉压首俯冲（键盘 R/C 同效），
+  /* 俯仰转向：W/摇杆上推抬首爬升、S/下拉压首俯冲，
      舰首指向（pitch）与高度（alt）同步改变，水平分速随俯仰角投影。 */
   var pitchRate=len>=1600?0.32:(len>=700?0.45:0.65);
   u.pitch=Math.max(-0.65,Math.min(0.65,(u.pitch||0)+pitchIn*pitchRate*dt));
@@ -4428,8 +4480,8 @@ function updateHelmCamera(dt,now){
   var b=state.battle;
   if(!helmActive()||!battleCamera||!window.THREE)return;
   var h=b.helm,u=h.unit;
-  if(h.orbit===null&&now-h.lastOrbitAt>2600)
-    h.camYawOff*=Math.exp(-dt*0.55); /* 环绕微调后缓慢回正舰尾 */
+  if(h.orbit===null&&!helmPointerLocked()&&now-h.lastOrbitAt>2600)
+    h.camYawOff*=Math.exp(-dt*0.55); /* 环绕微调后缓慢回正舰尾；鼠标锁定时不抢视角 */
   var L=shipLen3D(u.hull);
   var wx=(u.x-640)/MAP_DIV,wz=(u.y-360)/MAP_DIV;
   var wy=(u.alt||0); /* 相机跟随舰体高度，不晃动 */
@@ -4467,7 +4519,7 @@ function updateHelmHud(dt,force){
   var knob=$("helmKnob");
   if(knob){
     var kx=Math.max(-1,Math.min(1,h.joy.x+(h.keys.d?0.85:0)-(h.keys.a?0.85:0)));
-    var ky=Math.max(-1,Math.min(1,h.joy.y));
+    var ky=Math.max(-1,Math.min(1,h.joy.y+(h.keys.s?0.85:0)-(h.keys.w?0.85:0)));
     /* 摇杆头行程随底座实际尺寸（132/112/96 三档）走，满偏时头不冲出底座 */
     var joyEl=$("helmJoy");
     var travel=joyEl&&joyEl.offsetWidth
@@ -4485,7 +4537,8 @@ function updateHelmHud(dt,force){
   $("helmOwnShield").style.width=(u.maxShield>0?Math.max(0,u.shield/u.maxShield*100):0)+"%";
   var spdMs=Math.round((u.helmFwd||0)/MAP_DIV*10);
   $("helmSpeed").textContent=HELM_GEARS[h.gear].name+" · "+spdMs+" m/s · 高度 "+
-    Math.round((u.alt||0)*10)+" m · 俯仰 "+Math.round((u.pitch||0)*57.3)+"°";
+    Math.round((u.alt||0)*10)+" m · 俯仰 "+Math.round((u.pitch||0)*57.3)+"°"+
+    (Math.abs(u.roll||0)>0.02?" · 滚转 "+Math.round(u.roll*57.3)+"°":"");
   var lock=u.lockTarget&&u.lockTarget.alive?u.lockTarget:null;
   $("helmReticle").classList.toggle("locked",!!lock);
   if(lock){
@@ -4572,6 +4625,7 @@ async function ensureBattleFullscreen(){
   }
 }
 async function exitBattleFullscreen(){
+  releaseHelmPointerLock(true);
   var panel=$("battlePanel");
   /* 沉浸式与真全屏可能叠加（请求超时降级后真全屏才生效），两者都退出 */
   if(panel)panel.classList.remove("battle-immersive");
@@ -4740,28 +4794,63 @@ async function toggleBattleFullscreen(){
     joy.addEventListener("contextmenu",function(ev){ev.preventDefault()});
   }
   var box=$("battle3d");
+  var wheelAcc=0,wheelAt=0;
   if(box)box.addEventListener("wheel",function(ev){
     if(!helmActive())return;
     ev.preventDefault();
     var h=state.battle.helm;
-    h.camDistMul=Math.max(0.65,Math.min(1.9,
-      h.camDistMul*Math.exp(ev.deltaY*0.001)));
+    if(ev.ctrlKey||ev.metaKey){ /* Ctrl+滚轮保留视角缩放 */
+      h.camDistMul=Math.max(0.65,Math.min(1.9,
+        h.camDistMul*Math.exp(ev.deltaY*0.001)));
+      return;
+    }
+    /* 滚轮调节出力档位：上滚升挡、下滚降挡；触控板小步累积，
+       鼠标一格（|deltaY|>=50 或行模式）直接一挡 */
+    var now=performance.now();
+    if(now-wheelAt>450)wheelAcc=0;
+    wheelAt=now;
+    var step=ev.deltaMode===1?ev.deltaY*33:ev.deltaY;
+    wheelAcc+=step;
+    if(Math.abs(step)>=50||Math.abs(wheelAcc)>=60){
+      setHelmGear(h.gear+(wheelAcc<0?1:-1));
+      wheelAcc=0;
+    }
   },{passive:false});
+  function helmKeyName(ev){
+    /* 用 ev.code 认键位：Shift+数字/键盘布局不影响 WASD/QE/ZC/1/2/3 */
+    var code=ev.code||"";
+    if(code.indexOf("Key")===0)return code.slice(3).toLowerCase();
+    if(code.indexOf("Digit")===0)return code.slice(5);
+    if(code==="ArrowUp")return "w";
+    if(code==="ArrowDown")return "s";
+    if(code==="ArrowLeft")return "a";
+    if(code==="ArrowRight")return "d";
+    if(code==="ShiftLeft"||code==="ShiftRight")return "shift";
+    if(code==="Space")return " ";
+    if(code==="Tab")return "tab";
+    if(code==="Escape")return "escape";
+    return (ev.key||"").toLowerCase();
+  }
   document.addEventListener("keydown",function(ev){
     if(!helmActive())return;
     var tag=ev.target&&ev.target.tagName;
     if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT")return;
-    var b=state.battle,h=b.helm,key=(ev.key||"").toLowerCase();
-    if(key==="escape"){exitHelm("user");return}
-    if(key==="w"||key==="arrowup"){
-      ev.preventDefault();if(!ev.repeat)setHelmGear(h.gear+1);
-    }else if(key==="s"||key==="arrowdown"){
-      ev.preventDefault();if(!ev.repeat)setHelmGear(h.gear-1);
-    }else if(key==="a"||key==="arrowleft"){ev.preventDefault();h.keys.a=true}
-    else if(key==="d"||key==="arrowright"){ev.preventDefault();h.keys.d=true}
+    var b=state.battle,h=b.helm,key=helmKeyName(ev);
+    if(key==="escape"){
+      /* Esc 退出全屏（操控保留）；非全屏时 Esc 退出操控。
+         锁定态 Esc 先被浏览器解除锁定，走 pointerlockchange 链。 */
+      if(isBattleFullscreen()){
+        releaseHelmPointerLock(true);
+        exitBattleFullscreen().then(function(){
+          toast("已退出全屏，仍在<b>第三人称操控</b>（Esc 再按退出操控）")});
+      }else exitHelm("user");
+      return;
+    }
+    if(key==="w"||key==="a"||key==="s"||key==="d"||
+       key==="q"||key==="e"||key==="z"||key==="c"){
+      ev.preventDefault();h.keys[key]=true;
+    }
     else if(key==="shift"){h.keys.shift=true}
-    else if(key==="r"){h.keys.r=true}
-    else if(key==="c"){h.keys.c=true}
     else if(key==="1"||key==="2"||key==="3"){
       var kind=key==="1"?"gun":(key==="2"?"missile":"drone");
       if(!h.kbHold[kind]){h.kbHold[kind]=true;syncWeaponHold(kind);helmFire(kind,false)}
@@ -4769,21 +4858,72 @@ async function toggleBattleFullscreen(){
       ev.preventDefault();
       if(!h.kbHold.gun){h.kbHold.gun=true;syncWeaponHold("gun");helmFire("gun",false)}
     }else if(key==="f"&&!ev.repeat){$("helmAutoLock").click()}
-    else if((key==="q"||key==="tab")&&!ev.repeat){ev.preventDefault();cycleHelmLock()}
+    else if(key==="tab"&&!ev.repeat){ev.preventDefault();cycleHelmLock()}
     else if(key==="p"&&!ev.repeat){$("pauseBtn").click()}
   });
   document.addEventListener("keyup",function(ev){
     if(!helmActive())return;
-    var h=state.battle.helm,key=(ev.key||"").toLowerCase();
-    if(key==="a"||key==="arrowleft")h.keys.a=false;
-    else if(key==="d"||key==="arrowright")h.keys.d=false;
-    else if(key==="shift")h.keys.shift=false;
-    else if(key==="r")h.keys.r=false;
-    else if(key==="c")h.keys.c=false;
+    var h=state.battle.helm,key=helmKeyName(ev);
+    if(key==="w"||key==="a"||key==="s"||key==="d"||
+       key==="q"||key==="e"||key==="z"||key==="c"||key==="shift")
+      h.keys[key]=false;
     else if(key==="1"){h.kbHold.gun=false;syncWeaponHold("gun")}
     else if(key==="2"){h.kbHold.missile=false;syncWeaponHold("missile")}
     else if(key==="3"){h.kbHold.drone=false;syncWeaponHold("drone")}
     else if(key===" "){h.kbHold.gun=false;syncWeaponHold("gun")}
+  });
+  /* 切窗/失焦清键防粘键（keyup 丢失时舰船不再持续偏转/连发） */
+  window.addEventListener("blur",function(){
+    if(!helmActive())return;
+    var h=state.battle.helm;
+    h.keys={};h.kbHold={gun:false,missile:false,drone:false};
+    ["gun","missile","drone"].forEach(syncWeaponHold);
+  });
+  /* ---- 鼠标视角 + 左键主炮（pointer lock） ---- */
+  document.addEventListener("mousemove",function(ev){
+    if(!helmActive()||!helmPointerLocked())return;
+    var h=state.battle.helm;
+    h.camYawOff=Math.max(-2.8,Math.min(2.8,
+      h.camYawOff+(ev.movementX||0)*0.0022));
+    h.camPitchOff=Math.max(-0.25,Math.min(0.65,
+      h.camPitchOff+(ev.movementY||0)*0.0016));
+    h.lastOrbitAt=performance.now();
+  });
+  document.addEventListener("mousedown",function(ev){
+    if(!helmActive()||ev.button!==0)return;
+    if(helmPointerLocked()){
+      /* 锁定态左键 = 主武器开火（可按住连发），不进点选逻辑 */
+      var h=state.battle.helm;
+      if(!h.kbHold.gun){h.kbHold.gun=true;syncWeaponHold("gun");
+        helmFire("gun",false);updateHelmHud(1,true)}
+      ev.preventDefault();
+    }
+  });
+  document.addEventListener("mouseup",function(ev){
+    if(ev.button!==0||!helmActive())return;
+    var h=state.battle.helm;
+    if(h.kbHold.gun&&helmPointerLocked()){
+      h.kbHold.gun=false;syncWeaponHold("gun");
+    }
+  });
+  function onPointerLockChange(){
+    if(helmPointerLocked()){helmLockWanted=false;helmLockSuppress=false;return}
+    /* 锁定解除：程序化（退出操控/全屏）不处理；其余多为 Esc，
+       按规格顺势退出全屏，操控保留、点画面重新锁定 */
+    if(helmLockSuppress){helmLockSuppress=false;return}
+    if(helmActive()&&isBattleFullscreen()){
+      exitBattleFullscreen().then(function(){
+        toast("已退出全屏，仍在<b>第三人称操控</b>（点画面重新全屏锁定鼠标）")});
+    }
+    if(helmActive()){
+      var h=state.battle.helm;
+      if(h.kbHold.gun){h.kbHold.gun=false;syncWeaponHold("gun")}
+    }
+  }
+  document.addEventListener("pointerlockchange",onPointerLockChange);
+  document.addEventListener("webkitpointerlockchange",onPointerLockChange);
+  document.addEventListener("pointerlockerror",function(){
+    helmLockWanted=false; /* 锁定失败降级：拖画面环绕照常 */
   });
   function onFsChange(){
     updateBattleFsBtn();
@@ -5053,6 +5193,14 @@ function endDrag(commit){
     if(helmActive()){
       /* 操控层控件（摇杆/武器/面板）自有处理，不进相机/拾取逻辑 */
       if(ev.target.closest&&ev.target.closest("button,.joy,.helm-panel"))return;
+      /* 全屏+鼠标未锁定：点画面先锁定隐藏鼠标（视角控制），
+         本次点击不点选/不开火；锁定失败则落回原环绕/点选 */
+      if(ev.pointerType==="mouse"&&isBattleFullscreen()&&
+         !helmPointerLocked()&&helmMouseCapable()){
+        requestHelmPointerLock();
+        return;
+      }
+      if(helmPointerLocked())return; /* 锁定态左键开火走 mousedown */
       var h=b.helm;
       /* 按 pointerId 分工：摇杆/武器触点（捕获后事件仍冒泡到画布）不进环绕，
          环绕/缩放最多占两根手指，第三根不抢锁定/换船 */
@@ -8859,7 +9007,8 @@ function renderBattle3D(now,dt){
       });
     }else{
       /* 无闲置晃动：横滚只随转向率、俯仰只随纵向加速度，静止时姿态恒定 */
-      u.g3.rotation.x=Math.max(-0.09,Math.min(0.09,(u.turnRate||0)*0.32));
+      u.g3.rotation.x=Math.max(-0.09,Math.min(0.09,(u.turnRate||0)*0.32))
+        +(u.roll||0); /* Z/C 滚转坡度叠加转向横滚 */
       var fwdAcc=(u.accelX||0)*Math.cos(u.heading)+(u.accelY||0)*Math.sin(u.heading);
       /* 舰首俯仰：高度机动/摇杆俯仰的 pitch 为主，加减速微俯仰为辅 */
       u.g3.rotation.z=(u.pitch||0)+Math.max(-0.05,Math.min(0.05,fwdAcc*0.0009));
