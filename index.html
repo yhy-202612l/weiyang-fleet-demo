@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>未央舰队 Demo</title>
-<meta name="weiyang-build" content="20270102-071121-01722425"><!-- weiyang-build:20270102-071121-01722425 -->
+<meta name="weiyang-build" content="20270102-071732-08718125"><!-- weiyang-build:20270102-071732-08718125 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -1587,7 +1587,7 @@ body.battle-immersive-on{overflow:hidden}
   </section>
 </div>
 <div id="toast" role="status"></div>
-<script src="assets/models/asset16.js?v=20270102-071121-01722425"></script>
+<script src="assets/models/asset16.js?v=20270102-071732-08718125"></script>
 <script>
 "use strict";
 /* ================= 测试模式 =================
@@ -3783,6 +3783,7 @@ function startBattle(nodeIdx){
   });
   state.battle.bigFleet=units.length>18;
   buildBattle3D();
+  sceneBgSyncLevel(nodeIdx); /* SCENE_BG_V1 切关/大舰队降载/雾微调 */
   renderNodeDetail();
   setTimeout(function(){$("battlePanel").scrollIntoView({behavior:"smooth",block:"start"})},60);
 }
@@ -9645,6 +9646,873 @@ function disposeShipFx(group){
     ud.flameParticles.points.material.dispose();
   }
 }
+/* ============================================================================
+ * SCENE_BG_V1 —— 逐关战斗背景（程序化星球/星空/星云/陨石带，WY-N01..N06）
+ * 来源：scene_bg/d_prototype.js 原样嵌入 + patch_scene.py 变换，设计依据
+ * scene_bg/b_design.md + e_visual.md。变换要点：星球半径缩到约 1/4 屏高、
+ * 方位收到 ±17° 内、逐关亮度系数（N03 最暗）/云/海面高光/大气壳平滑
+ * rim/岩石尺寸与 hero 避走廊按 e_visual 调参表；行星/云层/大气/星环/
+ * 星点/星云/尘埃/岩石整体压暗（亮度预算：背景不抢舰船、血条、敌我色带
+ * 与弹道，中央走廊留暗）；全部背景材质 fog:false（旧星空曾被 FogExp2
+ * 吞没，修雾后须同步压暗）；天空与行星全跟随相机平移并随俯仰部分跟随
+ * （home 俯角下星球入上半屏，防 maxDistance 拉远飞进星壳/贴近行星，
+ * 陨石带位置真实、仅俯仰半跟随带入远侧带缘）；移动端 quality:"auto"
+ * 分档 + 持续掉帧自动降档，
+ * 大舰队再降一档。舰船雾密度仍由相机框定 0.24/dist 主导（逐关 ±10% 微调），
+ * 背景 fog:false 不受其影响。接入：initBattle3D 建（取代旧星点+星云、
+ * 不叠加，失败兜底原星点；旧块 LOCK 双层/旧单层双锚点兼容）、
+ * startBattle 切关、renderBattle3D 逐帧更新；船厂预览与锁定框不动。
+ * ========================================================================== */
+/* ============================================================================
+ * SceneBG —— 未央舰队 Demo 程序化背景（由 patch_scene.py 嵌入 index.html）
+ * 星球（程序化 shader + 云层 + 大气辉光 + 可选星环）/ 星空点层（3 层 + 银河带）
+ * / 星云精灵 / 陨石带（InstancedMesh 低模岩石，种子固定）/ 带内尘埃
+ *
+ * 嵌入方式：把本文件全文粘进单文件 index.html 的 <script>（THREE 定义之后、
+ * initBattle3D 之前即可），然后按 d_notes.md 的 3 处补丁接入。无 import、
+ * 无外部贴图、无 DOM 依赖；只假设全局 THREE 存在。ES5 写法，与现有代码一致。
+ *
+ * 尺度约定（与现游戏一致）：1 单位 = 10 米，战斗相机 far=60000，
+ * 相机初始 (0,165,272)，controls.maxDistance=6000，场地网格 16000。
+ * 背景全部在 2600 单位以外，纯视觉、无碰撞、不参与玩法判定。
+ * ========================================================================== */
+(function (global) {
+  "use strict";
+  if (!global.THREE) { if (global.console) console.warn("[SceneBG] THREE 未加载，跳过"); return; }
+  var THREE = global.THREE;
+
+  /* ---------------- 种子随机：同关卡每次进来布局完全一致 ---------------- */
+  function hashSeed(str) {
+    var h = 2166136261 >>> 0, i;
+    str = String(str);
+    for (i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function mulberry32(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  /* 近似高斯（Irwin–Hall），陨石带纵向/簇内偏移用 */
+  function gauss(rng) { return (rng() + rng() + rng() + rng() - 2) * 0.5; } // 约 [-1,1]
+  function deepMerge(base, over) {
+    if (!over) return base;
+    for (var k in over) {
+      if (!Object.prototype.hasOwnProperty.call(over, k)) continue;
+      var v = over[k];
+      if (v && typeof v === "object" && !Array.isArray(v) &&
+          base[k] && typeof base[k] === "object" && !Array.isArray(base[k])) deepMerge(base[k], v);
+      else base[k] = v;
+    }
+    return base;
+  }
+  function cloneCfg(o) { return JSON.parse(JSON.stringify(o)); }
+
+  /* ---------------- 移动端降载档位 ----------------
+   * 计数在建场景时烘入；切档 = 重建背景组（小几千点/几百实例，重建 <10ms 量级，
+   * 但仍建议在关卡切换/设置变更时切，不要每帧切）。autoDegrade 只降不升。 */
+  var QUALITY = {
+    high:   { stars: 6500, asteroids: 760, dust: 1200, planetSeg: 64, cloudSeg: 48,
+              atmoSeg: 48, octaves: 5, rockDetail: 1, nebula: 5, tumble: 1.0, clouds: true },
+    medium: { stars: 3800, asteroids: 460, dust: 600,  planetSeg: 48, cloudSeg: 36,
+              atmoSeg: 36, octaves: 4, rockDetail: 1, nebula: 4, tumble: 0.5, clouds: true },
+    low:    { stars: 1800, asteroids: 220, dust: 0,    planetSeg: 32, cloudSeg: 0,
+              atmoSeg: 24, octaves: 3, rockDetail: 0, nebula: 2, tumble: 0,   clouds: false }
+  };
+  var QUALITY_ORDER = ["low", "medium", "high"];
+  function detectQuality() {
+    var mobile = (typeof IS_MOBILE !== "undefined") ? !!IS_MOBILE
+      : (Math.min(global.innerWidth || 9999, global.innerHeight || 9999) < 760);
+    var dpr = global.devicePixelRatio || 1;
+    var cores = (global.navigator && global.navigator.hardwareConcurrency) || 4;
+    if (!mobile) return cores <= 4 ? "medium" : "high";
+    /* 手机：像素比高 = 填充率压力大，先降一档；与现有 fitRenderer 封顶 1.25 配套 */
+    return (dpr >= 2.5 || cores <= 4) ? "low" : "medium";
+  }
+  function reducedMotion() {
+    if (typeof REDUCED_MOTION !== "undefined") return !!REDUCED_MOTION;
+    return !!(global.matchMedia && global.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+
+  /* ---------------- 逐关预设（对应现有 NODES WY-N01..N06） ----------------
+   * planet.type: terrestrial | gas | ice | lava | crystal
+   * palette: [深海/暗部, 浅海/亮部, 陆地低, 陆地高/极冠, 强调/自发光]
+   * pos/radius 单位同游戏世界；planet 位于 -Z 背景侧（默认相机朝向），
+   * 左右/高低逐关错开，避免每关构图一个样。sunDir 默认对齐 baseLights
+   * 主光方向 (16,22,12)，保证星球受光面与舰船光照方向一致。 */
+  var SUN = [0.53, 0.73, 0.40];
+  var PRESETS = [
+    { code: "WY-N01", name: "残骸带巡逻", seed: "WY-N01-debris",
+      bg: 0x070b11, fog: 0x0a1017, fogDensity: 0.00010,
+      planet: { type: "terrestrial", radius: 2100, pos: [-6000, 3600, -19800],
+        palette: [0x14283d, 0x2c546e, 0x5c5a4a, 0x9aa08e, 0xffc98a],
+        seaLevel: 0.52, cloudCover: 0.25, atmo: 0x5f93b8, atmoStrength: 0.34,
+        nightLights: 0.0, emissive: 0.0, detail: 3.2, rotSpeed: 0.0016, tilt: 0.18 },
+      stars: { tint: 0xcfe4f2, band: 0.35, density: 0.9 },
+      nebula: { colors: [0x1d4258, 0x3a2c22], opacity: 0.16 },
+      belt: { density: 1.35, inner: 4800, outer: 9800, thickness: 1150,
+        sizeMin: 12, sizeMax: 58, tint: 0x8a7d6e, hero: 4, tilt: 0.10, drift: 0.0018 } },
+    { code: "WY-N02", name: "旧帝国锚地", seed: "WY-N02-anchorage",
+      bg: 0x090c12, fog: 0x0d1119, fogDensity: 0.00010,
+      planet: { type: "crystal", radius: 2000, pos: [5800, 2900, -18600],
+        palette: [0x2a1c16, 0x5a3826, 0x8a5a3a, 0xa67c52, 0xff9a4d],
+        seaLevel: 0.46, cloudCover: 0.16, atmo: 0xc47a4a, atmoStrength: 0.29,
+        nightLights: 0.35, emissive: 0.10, detail: 3.8, rotSpeed: 0.0013, tilt: -0.12 },
+      stars: { tint: 0xf2e2cf, band: 0.22, density: 0.85 },
+      nebula: { colors: [0x4a2c1c, 0x24344a], opacity: 0.15 },
+      belt: { density: 0.55, inner: 5600, outer: 10200, thickness: 800,
+        sizeMin: 12, sizeMax: 52, tint: 0x7d6a5c, hero: 3, tilt: -0.06, drift: 0.0012 } },
+    { code: "WY-N03", name: "晶体矿场", seed: "WY-N03-crystal",
+      bg: 0x060d12, fog: 0x09141b, fogDensity: 0.00009,
+      planet: { type: "ice", radius: 1950, pos: [-5600, 2400, -18200],
+        palette: [0x10333e, 0x2e6e7e, 0x7fb6c4, 0x9fc4cc, 0x63e6d2],
+        seaLevel: 0.50, cloudCover: 0.12, atmo: 0x63c8dc, atmoStrength: 0.40,
+        nightLights: 0.25, emissive: 0.50, detail: 4.2, rotSpeed: 0.0018, tilt: 0.26 },
+      stars: { tint: 0xd8f2f2, band: 0.45, density: 1.0 },
+      nebula: { colors: [0x14424e, 0x1d5a74], opacity: 0.18 },
+      belt: { density: 0.95, inner: 5000, outer: 9400, thickness: 950,
+        sizeMin: 11, sizeMax: 55, tint: 0x6e7f84, hero: 4, tilt: 0.14, drift: 0.0021 } },
+    { code: "WY-N04", name: "封锁航道", seed: "WY-N04-blockade",
+      bg: 0x070d16, fog: 0x0a1220, fogDensity: 0.00009,
+      planet: { type: "gas", radius: 2150, pos: [5600, 3900, -20500],
+        palette: [0x1c3454, 0x3a6ea8, 0x8fb6d8, 0xe8eef2, 0xd88a4d],
+        seaLevel: 0.5, cloudCover: 0.0, atmo: 0x6ea8dc, atmoStrength: 0.38,
+        nightLights: 0.0, emissive: 0.0, detail: 2.4, rotSpeed: 0.0026, tilt: 0.20,
+        ring: { inner: 1.38, outer: 2.05, colorA: 0x9ab6c8, colorB: 0x4a6a86,
+                opacity: 0.38, tiltX: -1.18, tiltZ: 0.22 } },
+      stars: { tint: 0xcfe0f2, band: 0.55, density: 1.05 },
+      nebula: { colors: [0x1d3a5e, 0x2c4a6e], opacity: 0.16 },
+      belt: { density: 0.45, inner: 6000, outer: 10800, thickness: 650,
+        sizeMin: 13, sizeMax: 48, tint: 0x74808c, hero: 2, tilt: 0.05, drift: 0.0010 } },
+    { code: "WY-N05", name: "旧帝国哨站", seed: "WY-N05-outpost",
+      bg: 0x0b0809, fog: 0x120c0d, fogDensity: 0.00011,
+      planet: { type: "lava", radius: 1900, pos: [-5400, 3100, -17800],
+        palette: [0x140d0c, 0x33201a, 0x5c3626, 0x8a6a52, 0xff6a26],
+        seaLevel: 0.34, cloudCover: 0.20, atmo: 0xb85a3a, atmoStrength: 0.27,
+        nightLights: 0.35, emissive: 0.45, detail: 4.6, rotSpeed: 0.0014, tilt: -0.20 },
+      stars: { tint: 0xf2d8c8, band: 0.28, density: 0.8 },
+      nebula: { colors: [0x4e2018, 0x33222e], opacity: 0.17 },
+      belt: { density: 0.80, inner: 5200, outer: 9600, thickness: 900,
+        sizeMin: 12, sizeMax: 56, tint: 0x6e5a50, hero: 3, tilt: -0.12, drift: 0.0016 } },
+    { code: "WY-N06", name: "曲率核心争夺", seed: "WY-N06-curvature",
+      bg: 0x080a16, fog: 0x0c0f22, fogDensity: 0.00009,
+      planet: { type: "terrestrial", radius: 2300, pos: [0, 4600, -22200],
+        palette: [0x141c44, 0x2c4a8a, 0x3a6e6a, 0xb8d8dc, 0x9a7dff],
+        seaLevel: 0.54, cloudCover: 0.28, atmo: 0x7d9aff, atmoStrength: 0.45,
+        nightLights: 0.5, emissive: 0.12, detail: 3.0, rotSpeed: 0.0012, tilt: 0.10,
+        ring: { inner: 1.55, outer: 2.05, colorA: 0x8a9aff, colorB: 0x3a4a8a,
+                opacity: 0.32, tiltX: -1.05, tiltZ: -0.14 } },
+      stars: { tint: 0xdce6ff, band: 0.70, density: 1.2 },
+      nebula: { colors: [0x2c2c6e, 0x14424e, 0x4a2c5e], opacity: 0.20 },
+      belt: { density: 0.65, inner: 5800, outer: 10600, thickness: 750,
+        sizeMin: 12, sizeMax: 54, tint: 0x6a7086, hero: 3, tilt: 0.08, drift: 0.0014 } }
+  ];
+  /* 未来新关卡无预设时：按序号从现有预设派生（换种子/镜像位置），不报错 */
+  function presetFor(level) {
+    if (typeof level === "string") {
+      for (var i = 0; i < PRESETS.length; i++) if (PRESETS[i].code === level) return cloneCfg(PRESETS[i]);
+      var h = hashSeed(level), base = cloneCfg(PRESETS[h % PRESETS.length]);
+      base.code = level; base.seed = level + "-bg";
+      if (h & 1) base.planet.pos[0] = -base.planet.pos[0];
+      return base;
+    }
+    var idx = (typeof level === "number" && isFinite(level)) ? Math.floor(level) : 0;
+    if (idx >= 0 && idx < PRESETS.length) return cloneCfg(PRESETS[idx]);
+    var b2 = cloneCfg(PRESETS[((idx % PRESETS.length) + PRESETS.length) % PRESETS.length]);
+    b2.code = "WY-N" + (idx + 1); b2.seed = b2.code + "-bg";
+    if (idx & 1) b2.planet.pos[0] = -b2.planet.pos[0];
+    return b2;
+  }
+
+  /* ---------------- GLSL 公共片段 ---------------- */
+  /* r154+ 用 colorspace_fragment，旧版 encodings_fragment；现有包为 r186 */
+  var END_FRAG = (parseInt(THREE.REVISION, 10) >= 154)
+    ? "#include <tonemapping_fragment>\n#include <colorspace_fragment>\n"
+    : "#include <tonemapping_fragment>\n#include <encodings_fragment>\n";
+  var NOISE_GLSL = [
+    "float bgHash(vec3 p){ p=fract(p*0.3183099+vec3(0.11,0.17,0.13)); p*=17.0;",
+    "  return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }",
+    "float bgNoise(vec3 p){ vec3 i=floor(p); vec3 f=fract(p); vec3 u=f*f*(3.0-2.0*f);",
+    "  return mix(mix(mix(bgHash(i),bgHash(i+vec3(1,0,0)),u.x),",
+    "                 mix(bgHash(i+vec3(0,1,0)),bgHash(i+vec3(1,1,0)),u.x),u.y),",
+    "             mix(mix(bgHash(i+vec3(0,0,1)),bgHash(i+vec3(1,0,1)),u.x),",
+    "                 mix(bgHash(i+vec3(0,1,1)),bgHash(i+vec3(1,1,1)),u.x),u.y),u.z); }",
+    "float bgFbm(vec3 p){ float v=0.0; float a=0.5;",
+    "  for(int i=0;i<OCTAVES;i++){ v+=a*bgNoise(p); p=p*2.03+vec3(11.3); a*=0.5; }",
+    "  return v; }",
+    "float bgRidge(vec3 p){ float v=0.0; float a=0.5;",
+    "  for(int i=0;i<OCTAVES;i++){ float n=1.0-abs(2.0*bgNoise(p)-1.0); v+=a*n*n;",
+    "    p=p*2.11+vec3(7.7); a*=0.5; } return v; }"
+  ].join("\n");
+  var SPHERE_VERT = [
+    "varying vec3 vDir; varying vec3 vNormalW; varying vec3 vWorldPos; varying vec3 vNormalV;",
+    "void main(){",
+    "  vDir = normalize(position);",
+    "  vNormalW = normalize(mat3(modelMatrix) * normal);",
+    "  vNormalV = normalize(normalMatrix * normal);",
+    "  vec4 wp = modelMatrix * vec4(position, 1.0);",
+    "  vWorldPos = wp.xyz;",
+    "  gl_Position = projectionMatrix * viewMatrix * wp;",
+    "}"
+  ].join("\n");
+
+  function planetMaterial(cfg, q) {
+    var p = cfg.planet, pal = p.palette;
+    var typeId = { terrestrial: 0, gas: 1, ice: 2, lava: 3, crystal: 4 }[p.type] || 0;
+    return new THREE.ShaderMaterial({
+      fog: false, /* 背景不吃舰船雾 */
+      defines: { OCTAVES: q.octaves },
+      uniforms: {
+        uType: { value: typeId },
+        uSeedOff: { value: (hashSeed(cfg.seed) % 97) * 0.37 },
+        uSunDir: { value: new THREE.Vector3(SUN[0], SUN[1], SUN[2]).normalize() },
+        uColDeep: { value: new THREE.Color(pal[0]) },
+        uColShallow: { value: new THREE.Color(pal[1]) },
+        uColLand: { value: new THREE.Color(pal[2]) },
+        uColHigh: { value: new THREE.Color(pal[3]) },
+        uColAccent: { value: new THREE.Color(pal[4]) },
+        uAtmoColor: { value: new THREE.Color(p.atmo) },
+        uSeaLevel: { value: p.seaLevel }, uDetail: { value: p.detail },
+        uEmissive: { value: p.emissive || 0 },
+        uNightLights: { value: p.nightLights || 0 },
+        uAtmoStrength: { value: p.atmoStrength },
+        uBrightness: { value: ({ "WY-N01": 0.58, "WY-N02": 0.55,
+          "WY-N03": 0.42, "WY-N04": 0.58, "WY-N05": 0.55,
+          "WY-N06": 0.55 })[cfg.code] || 0.55 } /* e_visual 逐关亮度 */
+      },
+      vertexShader: SPHERE_VERT,
+      fragmentShader: [
+        "precision highp float;",
+        "uniform float uType, uSeedOff, uSeaLevel, uDetail, uEmissive, uNightLights, uAtmoStrength, uBrightness;",
+        "uniform vec3 uSunDir, uColDeep, uColShallow, uColLand, uColHigh, uColAccent, uAtmoColor;",
+        "varying vec3 vDir; varying vec3 vNormalW; varying vec3 vWorldPos; varying vec3 vNormalV;",
+        NOISE_GLSL,
+        "void main(){",
+        "  vec3 dir = normalize(vDir);",
+        "  vec3 p = dir * uDetail + uSeedOff;",
+        "  float warp = bgFbm(p * 1.9 + 7.3);",
+        "  float h = bgFbm(p + (warp - 0.5) * 1.35);",          // 域扭曲，避免大陆像噪声团
+        "  float moist = bgFbm(p * 3.1 + 31.7);",
+        "  vec3 col; float landMask = 0.0; float specMask = 0.0; vec3 emis = vec3(0.0);",
+        "  if (uType < 0.5) {",                                   // 类地
+        "    float sea = smoothstep(uSeaLevel - 0.012, uSeaLevel + 0.012, h);",
+        "    vec3 ocean = mix(uColDeep, uColShallow, smoothstep(uSeaLevel - 0.22, uSeaLevel, h));",
+        "    vec3 land = mix(uColLand, uColHigh, smoothstep(uSeaLevel, uSeaLevel + 0.30, h));",
+        "    land = mix(land, uColShallow * 0.85, smoothstep(0.55, 0.8, moist) * 0.35);",
+        "    col = mix(ocean, land, sea); landMask = sea; specMask = 1.0 - sea;",
+        "    float ice = smoothstep(0.74, 0.88, abs(dir.y) + (h - 0.5) * 0.16);",
+        "    col = mix(col, uColHigh, ice); specMask *= 1.0 - ice;",
+        "  } else if (uType < 1.5) {",                            // 气态巨行星：纬向带 + 风暴斑
+        "    float lat = dir.y + (bgFbm(p * 1.3) - 0.5) * 0.22;",
+        "    float band = 0.5 + 0.5 * sin(lat * 17.0 + warp * 3.2);",
+        "    float band2 = 0.5 + 0.5 * sin(lat * 41.0 - warp * 2.0);",
+        "    col = mix(uColDeep, uColShallow, band);",
+        "    col = mix(col, uColLand, band2 * 0.38);",
+        "    col = mix(col, uColHigh, smoothstep(0.72, 0.95, abs(dir.y)) * 0.55);",
+        "    vec3 stormDir = normalize(vec3(0.52, -0.30, 0.80));",
+        "    float sd = distance(dir * vec3(1.0, 1.9, 1.0), stormDir * vec3(1.0, 1.9, 1.0));",
+        "    col = mix(col, uColAccent, smoothstep(0.34, 0.10, sd) * 0.5); /* N04 风暴斑收敛 */",
+        "    landMask = 1.0;",
+        "  } else if (uType < 2.5) {",                            // 冰/晶体：裂纹脉络微发光
+        "    col = mix(uColShallow, uColHigh, smoothstep(0.32, 0.78, h));",
+        "    col = mix(col, uColDeep, smoothstep(uSeaLevel, uSeaLevel - 0.25, h) * 0.55);",
+        "    float crack = smoothstep(0.86, 0.99, bgRidge(p * 2.6));",
+        "    col = mix(col, uColDeep, crack * 0.5);",
+        "    emis += uColAccent * crack * uEmissive;",
+        "    landMask = 1.0; specMask = 0.35;",
+        "  } else if (uType < 3.5) {",                            // 熔岩：暗壳 + 发光裂隙/熔湖
+        "    col = mix(uColDeep, uColLand, smoothstep(0.3, 0.85, h));",
+        "    col = mix(col, uColHigh, smoothstep(0.78, 0.95, moist) * 0.4);",
+        "    float crack = smoothstep(0.88, 0.995, bgRidge(p * 3.0));",
+        "    float lake = smoothstep(uSeaLevel, uSeaLevel - 0.10, h);",
+        "    emis += uColAccent * (crack * 1.0 + lake * 0.55) * uEmissive; /* N05 裂隙随 emissive 降 */",
+        "    landMask = 1.0;",
+        "  } else {",                                             // 荒漠/锈蚀：沙丘带 + 矿脉
+        "    float dune = 0.5 + 0.5 * sin((dir.y * 6.0 + warp * 4.0) * 3.14159);",
+        "    col = mix(uColLand, uColHigh, smoothstep(0.3, 0.85, h) * 0.7 + dune * 0.18);",
+        "    col = mix(col, uColShallow, smoothstep(uSeaLevel, uSeaLevel - 0.2, h) * 0.5);",
+        "    float vein = smoothstep(0.90, 0.995, bgRidge(p * 2.2));",
+        "    emis += uColAccent * vein * uEmissive;",
+        "    landMask = smoothstep(uSeaLevel - 0.05, uSeaLevel + 0.1, h);",
+        "  }",
+        "  vec3 N = normalize(vNormalW);",
+        "  vec3 V = normalize(cameraPosition - vWorldPos);",
+        "  float ndl = dot(N, uSunDir);",
+        "  float day = smoothstep(-0.16, 0.34, ndl);",
+        "  float light = 0.045 + 1.12 * pow(clamp(ndl * 0.5 + 0.5, 0.0, 1.0), 1.7);",
+        "  vec3 lit = col * light;",
+        "  lit = mix(lit, lit * vec3(1.25, 0.82, 0.62), pow(1.0 - abs(ndl), 6.0) * 0.55);", // 晨昏线暖色
+        "  vec3 Hv = normalize(uSunDir + V);",
+        "  lit += vec3(1.0, 0.97, 0.9) * pow(max(dot(N, Hv), 0.0), 90.0) * specMask * day * 0.18; /* 海面高光 0.55->0.18，去无细节白斑 */",
+        "  if (uNightLights > 0.001) {",                          // 夜面城市灯簇（点簇非光带）
+        "    vec3 cell = floor(p * 42.0);",
+        "    float city = step(0.9965, bgHash(cell)) * landMask * pow(1.0 - day, 2.0); /* 夜灯只进夜面，晨昏线不撒白噪点 */",
+        "    lit += vec3(1.0, 0.78, 0.5) * city * uNightLights * 1.6;",
+        "  }",
+        "  float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);",
+        "  lit += uAtmoColor * fres * day * uAtmoStrength * 0.55;",
+        "  lit += emis * (0.55 + 0.85 * (1.0 - day));",
+        "  gl_FragColor = vec4(lit * uBrightness, 1.0); /* 逐关压暗，不抢主体 */",
+        END_FRAG,
+        "}"
+      ].join("\n")
+    });
+  }
+
+  function cloudMaterial(cfg, q) {
+    return new THREE.ShaderMaterial({
+      fog: false,
+      defines: { OCTAVES: Math.max(2, q.octaves - 1) },
+      transparent: true, depthWrite: false,
+      uniforms: {
+        uSeedOff: { value: (hashSeed(cfg.seed + "-cloud") % 89) * 0.41 },
+        uCover: { value: cfg.planet.cloudCover },
+        uSunDir: { value: new THREE.Vector3(SUN[0], SUN[1], SUN[2]).normalize() },
+        uCloudColor: { value: new THREE.Color(0xc8d4da) } /* 云色去近白 */
+      },
+      vertexShader: SPHERE_VERT,
+      fragmentShader: [
+        "precision highp float;",
+        "uniform float uSeedOff, uCover; uniform vec3 uSunDir, uCloudColor;",
+        "varying vec3 vDir; varying vec3 vNormalW; varying vec3 vWorldPos; varying vec3 vNormalV;",
+        NOISE_GLSL,
+        "void main(){",
+        "  vec3 p = normalize(vDir) * 4.6 + uSeedOff;",
+        "  float c = bgFbm(p + (bgFbm(p * 2.2 + 3.1) - 0.5) * 1.1);",
+        "  float a = smoothstep(1.0 - uCover - 0.16, 1.0 - uCover + 0.20, c) * 0.45 /* 云层 alpha 上限 0.82->0.45 */;",
+        "  float ndl = dot(normalize(vNormalW), uSunDir);",
+        "  float light = 0.05 + 1.05 * pow(clamp(ndl * 0.5 + 0.5, 0.0, 1.0), 1.6);",
+        "  gl_FragColor = vec4(uCloudColor * light * 0.8, a); /* 云色压暗（基色已降，不叠乘旧 0.55） */",
+        END_FRAG,
+        "}"
+      ].join("\n")
+    });
+  }
+
+  function atmoMaterial(cfg) {
+    return new THREE.ShaderMaterial({
+      side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uColor: { value: new THREE.Color(cfg.planet.atmo) },
+        uStrength: { value: cfg.planet.atmoStrength },
+        uSunDir: { value: new THREE.Vector3(SUN[0], SUN[1], SUN[2]).normalize() }
+      },
+      vertexShader: SPHERE_VERT,
+      fragmentShader: [
+        "precision highp float;",
+        "uniform vec3 uColor, uSunDir; uniform float uStrength;",
+        "varying vec3 vDir; varying vec3 vNormalW; varying vec3 vWorldPos; varying vec3 vNormalV;",
+        "void main(){",
+        "  float rim = 1.6 * pow(clamp(1.0 + vNormalV.z, 0.0, 1.0), 2.0) * pow(clamp(-vNormalV.z, 0.0, 1.0), 0.65); /* 壳缘平滑归零 */",
+        "  float day = smoothstep(-0.55, 0.65, dot(normalize(vDir), uSunDir));",
+        "  gl_FragColor = vec4(uColor, 1.0) * rim * uStrength * (0.18 + 0.82 * day);",
+        END_FRAG,
+        "}"
+      ].join("\n")
+    });
+  }
+
+  function ringMaterial(cfg) {
+    var r = cfg.planet.ring;
+    return new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+      uniforms: {
+        uInner: { value: r.inner }, uOuter: { value: r.outer },
+        uOpacity: { value: r.opacity },
+        uColA: { value: new THREE.Color(r.colorA) },
+        uColB: { value: new THREE.Color(r.colorB) }
+      },
+      vertexShader: [
+        "varying vec3 vPos;",
+        "void main(){ vPos = position;",
+        "  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }"
+      ].join("\n"),
+      fragmentShader: [
+        "precision highp float;",
+        "uniform float uInner, uOuter, uOpacity; uniform vec3 uColA, uColB;",
+        "varying vec3 vPos;",
+        "void main(){",
+        "  float t = (length(vPos.xy) - uInner) / (uOuter - uInner);",
+        "  if (t < 0.0 || t > 1.0) discard;",
+        "  float bands = 0.58 + 0.42 * sin(t * 64.0) * sin(t * 29.0 + 1.7); /* 降频防远景摩尔纹 */",
+        "  bands *= 0.75 + 0.25 * sin(t * 23.0 - 0.6);",
+        "  float edge = smoothstep(0.0, 0.10, t) * smoothstep(1.0, 0.72, t);",
+        "  vec3 col = mix(uColA, uColB, t) * 0.45; /* 星环低于行星盘面 */",
+        "  gl_FragColor = vec4(col, edge * bands * uOpacity);",
+        END_FRAG,
+        "}"
+      ].join("\n")
+    });
+  }
+
+  /* ---------------- 星空点层 ---------------- */
+  function starLayer(rng, count, radius, sizeMin, sizeMax, tintHex, band, bright) {
+    var pos = new Float32Array(count * 3), col = new Float32Array(count * 3);
+    var size = new Float32Array(count), phase = new Float32Array(count);
+    var tint = new THREE.Color(tintHex), c = new THREE.Color();
+    /* 银河带法线（固定倾角，逐关靠种子旋转带面朝向） */
+    var ba = rng() * Math.PI * 2;
+    var bandN = new THREE.Vector3(Math.cos(ba) * 0.62, 0.78, Math.sin(ba) * 0.62).normalize();
+    var v = new THREE.Vector3(), i;
+    for (i = 0; i < count; i++) {
+      var th = rng() * Math.PI * 2, ph = Math.acos(2 * rng() - 1);
+      v.set(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th));
+      if (rng() < band) { /* 拉向带面：去掉法线分量的大部分 */
+        var d = v.dot(bandN);
+        v.addScaledVector(bandN, -d * (0.72 + rng() * 0.24)).normalize();
+      }
+      var r = radius * (0.92 + rng() * 0.16);
+      pos[i * 3] = v.x * r; pos[i * 3 + 1] = v.y * r * 0.74; pos[i * 3 + 2] = v.z * r;
+      var pick = rng();
+      if (pick < 0.62) c.copy(tint);
+      else if (pick < 0.82) c.setHex(0xffffff);
+      else if (pick < 0.93) c.setHex(0xa8c8ff);
+      else c.setHex(0xffd9a8);
+      var lum = (bright ? 0.55 : 0.26) + rng() * (bright ? 0.32 : 0.36); /* 星点压暗 */
+      col[i * 3] = c.r * lum; col[i * 3 + 1] = c.g * lum; col[i * 3 + 2] = c.b * lum;
+      size[i] = lerp(sizeMin, sizeMax, Math.pow(rng(), 2.2));
+      phase[i] = rng() * Math.PI * 2;
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("aColor", new THREE.BufferAttribute(col, 3));
+    geo.setAttribute("aSize", new THREE.BufferAttribute(size, 1));
+    geo.setAttribute("aPhase", new THREE.BufferAttribute(phase, 1));
+    var mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+      uniforms: { uTime: { value: 0 }, uScale: { value: 1000 }, uTwinkle: { value: 1 } },
+      vertexShader: [
+        "attribute vec3 aColor; attribute float aSize; attribute float aPhase;",
+        "uniform float uTime, uScale, uTwinkle;",
+        "varying vec3 vColor; varying float vTw;",
+        "void main(){",
+        "  vColor = aColor;",
+        "  vTw = 1.0 - uTwinkle * 0.16 * (0.5 + 0.5 * sin(uTime * 1.7 + aPhase * 7.0));",
+        "  vec4 mv = modelViewMatrix * vec4(position, 1.0);",
+        "  gl_PointSize = clamp(aSize * uScale / max(1.0, -mv.z), 1.0, 7.0);",
+        "  gl_Position = projectionMatrix * mv;",
+        "}"
+      ].join("\n"),
+      fragmentShader: [
+        "precision highp float;",
+        "varying vec3 vColor; varying float vTw;",
+        "void main(){",
+        "  vec2 d = gl_PointCoord - 0.5;",
+        "  float a = smoothstep(0.5, 0.05, length(d));",
+        "  gl_FragColor = vec4(vColor * vTw, a);",
+        END_FRAG,
+        "}"
+      ].join("\n")
+    });
+    var pts = new THREE.Points(geo, mat);
+    pts.frustumCulled = false; pts.renderOrder = -20;
+    return pts;
+  }
+
+  /* 星云贴图：程序化 DataTexture（径向衰减 + 斑驳），不依赖 canvas/外部图 */
+  function nebulaTexture(rng) {
+    var S = 128, data = new Uint8Array(S * S * 4), x, y;
+    var blobs = [], i;
+    for (i = 0; i < 7; i++) blobs.push([0.3 + rng() * 0.4, 0.3 + rng() * 0.4, 0.16 + rng() * 0.3]);
+    for (y = 0; y < S; y++) for (x = 0; x < S; x++) {
+      var u = x / S, w = y / S, v = 0;
+      for (i = 0; i < blobs.length; i++) {
+        var dx = u - blobs[i][0], dy = w - blobs[i][1];
+        v += Math.exp(-(dx * dx + dy * dy) / (2 * blobs[i][2] * blobs[i][2]));
+      }
+      var edge = Math.max(0, 1 - Math.hypot(u - 0.5, w - 0.5) * 2);
+      var a = clamp(v * 0.55, 0, 1) * edge * edge;
+      var o = (y * S + x) * 4;
+      data[o] = data[o + 1] = data[o + 2] = 255;
+      data[o + 3] = Math.round(a * 255);
+    }
+    var tex = new THREE.DataTexture(data, S, S);
+    tex.needsUpdate = true;
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  /* ---------------- 陨石带 ---------------- */
+  function rockGeometry(rng, detail, squash) {
+    var geo = new THREE.IcosahedronGeometry(1, detail);
+    var pos = geo.attributes.position, cache = {}, i;
+    var v = new THREE.Vector3();
+    for (i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).normalize();
+      /* 按方向量化查缓存：共享顶点位移一致，不裂面 */
+      var key = Math.round(v.x * 24) + "," + Math.round(v.y * 24) + "," + Math.round(v.z * 24);
+      if (cache[key] === undefined) {
+        var s = 0.68 + rng() * 0.58;
+        if (rng() > 0.93) s *= 0.8;              // 偶发陨坑凹陷
+        cache[key] = s;
+      }
+      var r = cache[key];
+      pos.setXYZ(i, v.x * r, v.y * r * squash, v.z * r);
+    }
+    geo.computeVertexNormals(); /* Polyhedron 非索引几何 -> 天然平直刻面 */
+    return geo;
+  }
+
+  function buildBelt(cfg, q, rng) {
+    var belt = cfg.belt;
+    var total = Math.min(900, Math.round(q.asteroids * belt.density));
+    var group = new THREE.Group();
+    group.rotation.set(belt.tilt, 0, belt.tilt * 0.6);
+    var variants = 3, per = Math.ceil(total / variants);
+    var mat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(belt.tint).multiplyScalar(0.62), /* 岩石压暗近剪影（tint 降档等效） */
+      roughness: 0.96, metalness: 0.04, flatShading: true,
+      fog: false /* 现有 FogExp2 0.00026 在 7000 单位处雾因子≈96%，远景岩石会被雾吞掉；
+                    改为实例色按距离烘暗（见下），星球/星空 shader 本就不吃雾 */
+    });
+    /* 簇心：35% 岩石聚成簇，其余均匀环带，避免撒得像均匀噪点 */
+    var clusters = [], ci;
+    for (ci = 0; ci < 9; ci++) clusters.push({
+      a: rng() * Math.PI * 2,
+      r: lerp(belt.inner, belt.outer, rng()),
+      y: gauss(rng) * belt.thickness * 0.7
+    });
+    var dummy = new THREE.Object3D(), col = new THREE.Color();
+    var tumble = []; /* {mesh, idx, pos, quat, axis, speed, scale} 供 update 自转 */
+    var placed = 0, vi, i;
+    for (vi = 0; vi < variants; vi++) {
+      var count = Math.min(per, total - placed);
+      if (count <= 0) break;
+      var geo = rockGeometry(rng, q.rockDetail, 0.72 + rng() * 0.3);
+      var mesh = new THREE.InstancedMesh(geo, mat, count);
+      mesh.frustumCulled = false; /* 实例散布全环，默认包围球会误剔除 */
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      for (i = 0; i < count; i++) {
+        var x, y, z, hero = placed < (belt.hero || 0);
+        if (hero) { /* 近景大岩：两侧高空，不挡中央交火走廊 */
+          var side = (placed % 2 === 0) ? -1 : 1;
+          x = side * (2600 + rng() * 1400); /* 避舰队走廊 */
+          y = (rng() < 0.5 ? -1 : 1) * (850 + rng() * 750);
+          z = -1400 - rng() * 2600;
+        } else if (rng() < 0.35) {
+          var cl = clusters[Math.floor(rng() * clusters.length)];
+          var ca = cl.a + gauss(rng) * 0.16, cr = cl.r + gauss(rng) * 620;
+          x = Math.cos(ca) * cr; z = Math.sin(ca) * cr;
+          y = cl.y + gauss(rng) * belt.thickness * 0.42;
+        } else {
+          var a = rng() * Math.PI * 2;
+          var rr = Math.sqrt(lerp(belt.inner * belt.inner, belt.outer * belt.outer, rng()));
+          x = Math.cos(a) * rr; z = Math.sin(a) * rr;
+          y = gauss(rng) * belt.thickness;
+        }
+        var sc = hero ? lerp(25, 45, rng())
+                      : belt.sizeMin * Math.pow(belt.sizeMax / belt.sizeMin, Math.pow(rng(), 1.6));
+        dummy.position.set(x, y, z);
+        dummy.rotation.set(rng() * Math.PI * 2, rng() * Math.PI * 2, rng() * Math.PI * 2);
+        dummy.scale.set(sc * (0.75 + rng() * 0.6), sc * (0.7 + rng() * 0.55), sc * (0.75 + rng() * 0.6));
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+        /* 距离烘暗 + 冷暖微差，代替雾做纵深 */
+        var dist = Math.hypot(x, z);
+        var dim = clamp(1.02 - dist / (belt.outer * 1.35), 0.25, 0.92);
+        var warm = 0.92 + rng() * 0.16;
+        col.setRGB(dim * warm, dim, dim * (2 - warm) * 0.98);
+        mesh.setColorAt(i, col);
+        tumble.push({
+          mesh: mesh, idx: i,
+          pos: dummy.position.clone(), quat: dummy.quaternion.clone(),
+          scale: dummy.scale.clone(),
+          axis: new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize(),
+          speed: (rng() - 0.5) * 0.05
+        });
+        placed++;
+      }
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      group.add(mesh);
+    }
+    /* 带内尘埃：细点勾勒带面，low 档关 */
+    var dust = null;
+    if (q.dust > 0) {
+      var dp = new Float32Array(q.dust * 3);
+      for (i = 0; i < q.dust; i++) {
+        var da = rng() * Math.PI * 2;
+        var dr = Math.sqrt(lerp(belt.inner * belt.inner, belt.outer * belt.outer, rng()));
+        dp[i * 3] = Math.cos(da) * dr;
+        dp[i * 3 + 1] = gauss(rng) * belt.thickness * 0.8;
+        dp[i * 3 + 2] = Math.sin(da) * dr;
+      }
+      var dgeo = new THREE.BufferGeometry();
+      dgeo.setAttribute("position", new THREE.BufferAttribute(dp, 3));
+      dust = new THREE.Points(dgeo, new THREE.PointsMaterial({
+        color: belt.tint, size: 26, sizeAttenuation: true, transparent: true,
+        opacity: 0.22, depthWrite: false, fog: false /* 带内尘埃压暗，防误读为弹道 */
+      }));
+      dust.frustumCulled = false;
+      group.add(dust);
+    }
+    return { group: group, tumble: tumble, count: placed };
+  }
+
+  /* ---------------- 组装 / 句柄 ---------------- */
+  function buildAll(cfg, q) {
+    var rng = mulberry32(hashSeed(cfg.seed));
+    var root = new THREE.Group(); root.name = "SceneBG:" + cfg.code;
+    var sky = new THREE.Group(), planetG = new THREE.Group();
+    root.add(sky); root.add(planetG);
+
+    /* 星空三层：远密小 / 中 / 近亮（亮星大而少，带闪烁） */
+    var totalStars = Math.round(q.stars * cfg.stars.density);
+    var layers = [
+      starLayer(rng, Math.round(totalStars * 0.68), 27200, 26, 62, cfg.stars.tint, cfg.stars.band, false),
+      starLayer(rng, Math.round(totalStars * 0.25), 25800, 48, 105, cfg.stars.tint, cfg.stars.band, false),
+      starLayer(rng, Math.max(24, Math.round(totalStars * 0.07)), 24400, 105, 190, cfg.stars.tint, cfg.stars.band * 0.5, true)
+    ];
+    layers.forEach(function (l) { sky.add(l); });
+
+    /* 星云精灵（-Z 背景侧为主，少量侧后方，环视不露馅） */
+    var nebTex = nebulaTexture(rng);
+    var nebCount = Math.min(q.nebula, 5), ni;
+    for (ni = 0; ni < nebCount; ni++) {
+      var sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: nebTex, color: cfg.nebula.colors[ni % cfg.nebula.colors.length],
+        transparent: true, opacity: cfg.nebula.opacity * 0.62 * (0.7 + rng() * 0.45), /* 星云 ≤~0.14，预算内 */
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+        rotation: rng() * Math.PI * 2
+      }));
+      var na = Math.PI + (rng() - 0.5) * 2.4; /* 朝 -Z 扇区 */
+      var nr = 23500 + rng() * 3500;
+      sp.position.set(Math.sin(na) * nr, (rng() - 0.32) * 13000, Math.cos(na) * nr);
+      var ns = 9500 + rng() * 6500;
+      sp.scale.set(ns, ns * (0.55 + rng() * 0.3), 1);
+      sp.renderOrder = -30;
+      sky.add(sp);
+    }
+
+    /* 星球组 */
+    var p = cfg.planet;
+    planetG.position.set(p.pos[0], p.pos[1], p.pos[2]);
+    var spin = new THREE.Group(); spin.rotation.z = p.tilt || 0;
+    planetG.add(spin);
+    var planet = new THREE.Mesh(
+      new THREE.SphereGeometry(p.radius, q.planetSeg, Math.round(q.planetSeg * 0.75)),
+      planetMaterial(cfg, q));
+    spin.add(planet);
+    var clouds = null;
+    if (q.clouds && p.cloudCover > 0.01) {
+      clouds = new THREE.Mesh(
+        new THREE.SphereGeometry(p.radius * 1.014, q.cloudSeg, Math.round(q.cloudSeg * 0.75)),
+        cloudMaterial(cfg, q));
+      clouds.renderOrder = 1;
+      spin.add(clouds);
+    }
+    var atmo = new THREE.Mesh(
+      new THREE.SphereGeometry(p.radius * 1.12, q.atmoSeg, Math.round(q.atmoSeg * 0.75)),
+      atmoMaterial(cfg));
+    atmo.renderOrder = 2;
+    planetG.add(atmo);
+    if (p.ring) {
+      var ring = new THREE.Mesh(
+        new THREE.RingGeometry(p.ring.inner, p.ring.outer, q.planetSeg * 2, 1),
+        ringMaterial(cfg));
+      ring.scale.setScalar(p.radius);
+      ring.rotation.set(p.ring.tiltX, 0, p.ring.tiltZ);
+      ring.renderOrder = 1;
+      planetG.add(ring);
+    }
+
+    var beltBuilt = buildBelt(cfg, q, rng);
+    var beltPitch = new THREE.Group(); /* 俯仰跟随壳，带体漂移在其内 */
+    beltPitch.add(beltBuilt.group);
+    root.add(beltPitch);
+
+    return {
+      root: root, sky: sky, planetG: planetG, spin: spin, clouds: clouds,
+      beltPitch: beltPitch,
+      starLayers: layers, belt: beltBuilt,
+      stats: {
+        stars: totalStars, asteroids: beltBuilt.count,
+        drawCalls: layers.length + nebCount + 2 + (clouds ? 1 : 0) +
+                   (p.ring ? 1 : 0) + 3 + (q.dust > 0 ? 1 : 0)
+      }
+    };
+  }
+
+  function disposeTree(obj) {
+    obj.traverse(function (o) {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) {
+        var mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(function (m) { if (m.map) m.map.dispose(); m.dispose(); });
+      }
+    });
+  }
+
+  /* SceneBG.create(scene, opts)
+   * opts: { level: 0..5 | "WY-N03", quality: "auto"|"high"|"medium"|"low",
+   *         overrides: {...深合并进预设}, applyEnv: bool(同步 scene.background/fog),
+   *         autoDegrade: bool(默认 true, 持续掉帧自动降一档, 只降不升),
+   *         onQualityChange: fn(q) }
+   * 返回句柄: { group, config, quality, stats, update(dt,t,camera),
+   *             setLevel(level, overrides), setQuality(q), resize(deviceH, fovDeg),
+   *             dispose() } */
+  function create(scene, opts) {
+    opts = opts || {};
+    var quality = (!opts.quality || opts.quality === "auto") ? detectQuality() : opts.quality;
+    if (!QUALITY[quality]) quality = "medium";
+    var cfg = deepMerge(presetFor(opts.level), cloneCfg(opts.overrides || {}));
+    var built = buildAll(cfg, QUALITY[quality]);
+    scene.add(built.root);
+    var motionScale = reducedMotion() ? 0.15 : 1;
+    var twinkle = reducedMotion() ? 0 : 1;
+    var frame = 0, slowFrames = 0, degradeCooldown = 0, disposed = false;
+    var dummy = new THREE.Object3D(), dq = new THREE.Quaternion();
+    var camDir = new THREE.Vector3(), camRight = new THREE.Vector3();
+    var planetOff = new THREE.Vector3();
+    var skyQ = new THREE.Quaternion(), beltQ = new THREE.Quaternion();
+
+    function applyEnv() {
+      if (!opts.applyEnv) return;
+      scene.background = new THREE.Color(cfg.bg);
+      if (scene.fog && scene.fog.isFogExp2) {
+        scene.fog.color.setHex(cfg.fog);
+        /* 雾密度不由背景接管：舰船雾由相机框定 0.24/dist 主导、
+           逐关 ±10% 微调在 sceneBgSyncLevel；背景 fog:false 不被吞 */
+      }
+    }
+    applyEnv();
+
+    function rebuild() {
+      var old = built;
+      built = buildAll(cfg, QUALITY[quality]);
+      scene.add(built.root);
+      scene.remove(old.root);
+      disposeTree(old.root);
+      handle.group = built.root; handle.stats = built.stats;
+      handle.config = cfg; handle.quality = quality;
+      if (handle._deviceH) handle.resize(handle._deviceH, handle._fov);
+    }
+
+    var handle = {
+      group: built.root, config: cfg, quality: quality, stats: built.stats,
+      _deviceH: 0, _fov: 45,
+      resize: function (deviceHeightPx, fovDeg) {
+        handle._deviceH = deviceHeightPx; handle._fov = fovDeg || 45;
+        var scale = deviceHeightPx * 0.5 / Math.tan(handle._fov * Math.PI / 360);
+        built.starLayers.forEach(function (l) { l.material.uniforms.uScale.value = scale; });
+      },
+      setLevel: function (level, overrides) {
+        cfg = deepMerge(presetFor(level), cloneCfg(overrides || {}));
+        rebuild(); applyEnv();
+      },
+      setQuality: function (q) {
+        if (q === "auto") q = detectQuality();
+        if (!QUALITY[q] || q === quality) return;
+        quality = q; rebuild();
+        if (opts.onQualityChange) opts.onQualityChange(quality);
+      },
+      /* dt 秒（内部钳制）, t 秒（累计）, camera 可选（天空跟随防穿星） */
+      update: function (dt, t, camera) {
+        if (disposed) return;
+        dt = clamp(dt || 0, 0, 0.1);
+        var q = QUALITY[quality];
+        built.starLayers.forEach(function (l) {
+          l.material.uniforms.uTime.value = t;
+          l.material.uniforms.uTwinkle.value = twinkle;
+        });
+        built.spin.rotation.y += cfg.planet.rotSpeed * dt * motionScale;
+        if (built.clouds) built.clouds.rotation.y += cfg.planet.rotSpeed * 0.55 * dt * motionScale;
+        built.belt.group.rotation.y += cfg.belt.drift * dt * motionScale;
+        if (camera) { /* 平移全跟随 + 俯仰部分跟随（e_visual 方案①等效 0.90 倍，见 patch 注释） */
+          camera.getWorldDirection(camDir);
+          var pitch = Math.asin(clamp(camDir.y, -1, 1)); /* 俯视为负 */
+          camRight.set(camera.matrixWorld.elements[0],
+                       camera.matrixWorld.elements[1],
+                       camera.matrixWorld.elements[2]).normalize();
+          skyQ.setFromAxisAngle(camRight, clamp(pitch * 0.90, -0.55, 0.42));
+          built.sky.position.copy(camera.position); /* 星壳永不被飞进 */
+          built.sky.quaternion.copy(skyQ);
+          var pp = cfg.planet.pos;
+          planetOff.set(pp[0], pp[1], pp[2]).applyQuaternion(skyQ);
+          built.planetG.position.copy(camera.position).add(planetOff);
+          built.planetG.quaternion.copy(skyQ); /* 星环倾角随构图保持 */
+          beltQ.setFromAxisAngle(camRight, clamp(pitch * 0.5, -0.32, 0.26));
+          built.beltPitch.quaternion.copy(beltQ);
+        }
+        /* 岩石自转：high 全量 / medium 每帧半数轮转 / low 静态（整带漂移仍在） */
+        if (q.tumble > 0 && dt > 0) {
+          var list = built.belt.tumble, n = list.length;
+          var step = q.tumble >= 1 ? 1 : 2, start = (frame % step);
+          var touched = {};
+          for (var i = start; i < n; i += step) {
+            var r = list[i];
+            dq.setFromAxisAngle(r.axis, r.speed * dt * step * motionScale);
+            r.quat.premultiply(dq);
+            dummy.position.copy(r.pos); dummy.quaternion.copy(r.quat);
+            dummy.scale.copy(r.scale); dummy.updateMatrix();
+            r.mesh.setMatrixAt(r.idx, dummy.matrix);
+            touched[r.mesh.uuid] = r.mesh;
+          }
+          for (var k in touched) touched[k].instanceMatrix.needsUpdate = true;
+        }
+        frame++;
+        /* 自动降载：连续约 3 秒平均帧时 >26ms 才降一档，切关/切档后冷却 */
+        if (opts.autoDegrade !== false && quality !== "low" && dt > 0 && dt < 0.09) {
+          if (degradeCooldown > 0) degradeCooldown--;
+          else if (dt > 0.026) {
+            if (++slowFrames > 180) {
+              slowFrames = 0; degradeCooldown = 600;
+              handle.setQuality(QUALITY_ORDER[QUALITY_ORDER.indexOf(quality) - 1]);
+            }
+          } else slowFrames = Math.max(0, slowFrames - 2);
+        }
+      },
+      dispose: function () {
+        if (disposed) return;
+        disposed = true;
+        scene.remove(built.root);
+        disposeTree(built.root);
+      }
+    };
+    return handle;
+  }
+
+  global.SceneBG = {
+    create: create,
+    presets: PRESETS,
+    qualityTiers: QUALITY,
+    detectQuality: detectQuality,
+    presetFor: presetFor,
+    _hashSeed: hashSeed, _mulberry32: mulberry32
+  };
+})(typeof window !== "undefined" ? window : this);
+
+/* SCENE_BG_V1 胶水：开战后同步逐关背景（同关重打不重建） */
+function sceneBgSyncLevel(nodeIdx){
+  if(typeof battleBG==="undefined"||!battleBG||!window.SceneBG)return;
+  var code=(typeof NODES!=="undefined"&&NODES[nodeIdx])?NODES[nodeIdx].code:null;
+  if(code&&battleBG.config.code!==code)battleBG.setLevel(nodeIdx);
+  /* 大舰队（>18 舰，N05/N06 必触发）背景先让路：high 降 medium，
+     下一场非大舰队且未被自动降载继续压低时恢复 high */
+  var big=!!(state&&state.battle&&state.battle.bigFleet);
+  if(big&&battleBG.quality==="high"){
+    battleBG.setQuality("medium");battleBG._bigFleetDowngrade=true;
+  }else if(!big&&battleBG._bigFleetDowngrade){
+    battleBG._bigFleetDowngrade=false;
+    if(battleBG.quality==="medium")battleBG.setQuality("high");
+  }
+  /* 舰船雾：密度仍由相机框定 0.24/dist 主导，按逐关预设 ±10% 微调
+     （N01 残骸尘埃 ×1.1、N03/N04/N06 深空 ×0.9）；背景材质 fog:false
+     不被雾吞，雾色已由 applyEnv 切到逐关色。视角切换的框定函数会
+     重置为 plain 0.24/dist，属可接受的微差。 */
+  if(battleScene&&battleScene.fog&&state&&state.battle&&
+     state.battle.camHome&&state.battle.camHome.dist){
+    var fogMul=(battleBG.config.fogDensity||0.0001)/0.0001;
+    battleScene.fog.density=0.24/state.battle.camHome.dist*fogMul;
+  }
+}
+
 /* ---------- 通用场景件 ---------- */
 function makeStars(count,radius,size,opacity){
   /* LOCK_STAR_V1 星空：fog:false 必加——战斗 FogExp2(0.00026) 在星点距离
@@ -9730,7 +10598,7 @@ function makeRenderer(container){
 /* ---------- 船厂 3D 预览 ---------- */
 var previewRenderer=null,previewScene=null,previewCamera=null,previewControls=null;
 var previewShip=null,previewSig="",previewSpawn=0,previewIdleAt=0,camTween=null;
-var previewDock=null,previewStars=null,previewHull="",previewGrid=null;
+var previewDock=null,previewStars=null,previewHull="";
 function previewViewPos(name,L){
   var views={overview:[L*0.92,L*0.44,L*0.92],port:[L*0.04,L*0.24,L*1.35],
     top:[L*0.01,L*1.65,L*0.01],stern:[-L*1.12,L*0.34,L*0.52]};
@@ -9751,22 +10619,11 @@ function initPreview3D(){
   baseLights(previewScene,true,previewRenderer);
   previewStars=makeStars(900,110,0.55,0.75);previewScene.add(previewStars);
   previewDock=new THREE.Group();previewScene.add(previewDock);
-  /* 船坞地台与龙门架剪影 */
+  /* 船坞地台 SHIPYARD_NOFRAME_V1：删龙门架框+地面格栅，保留地台圆盘落影；模块龙门不在此列 */
   var floor=new THREE.Mesh(new THREE.CircleGeometry(11.5,44),
     new THREE.MeshStandardMaterial({color:0x1c2936,roughness:0.85,metalness:0.25}));
   floor.rotation.x=-Math.PI/2;floor.position.y=-4.3;floor.receiveShadow=true;
   previewDock.add(floor);
-  var grid=new THREE.GridHelper(300,30,0x2e4a5e,0x1d303f); /* 10 单位=100 米刻度格 */
-  grid.material.transparent=true;grid.material.opacity=0.4;
-  previewScene.add(grid);previewGrid=grid;
-  var frameMat=new THREE.MeshStandardMaterial({color:0x2a3947,roughness:0.7,metalness:0.4});
-  [-10.6,10.6].forEach(function(fx){
-    [-9,9].forEach(function(fz){box3(frameMat,0.45,11,0.45,fx,1.1,fz,previewDock)});
-    box3(frameMat,0.45,0.45,18.4,fx,6.6,0,previewDock);
-    box3(MAT3D.glowOrange,0.18,0.18,0.18,fx,6.2,-9,previewDock);
-    box3(MAT3D.glowOrange,0.18,0.18,0.18,fx,6.2,9,previewDock);
-  });
-  [-8.6,8.6].forEach(function(rz){box3(frameMat,21,0.35,0.6,0,-4.05,rz,previewDock)});
   previewControls=new THREE.OrbitControls(previewCamera,previewRenderer.domElement);
   previewControls.target.set(0,0.3,0);
   previewControls.enableDamping=true;previewControls.dampingFactor=0.08;
@@ -9801,10 +10658,6 @@ function updatePreviewShip(){
   /* 相机/船坞/阴影按真实舰长适配（1 单位=10 米） */
   var L=shipLen3D(ed.hull);
   if(previewDock)previewDock.scale.setScalar(L/10);
-  if(previewGrid){ /* 网格幅面随舰长扩，刻度恒 100 米 */
-    var gs=Math.max(1,L*1.5/300);
-    previewGrid.scale.set(gs,1,gs);previewGrid.position.y=-0.428*L;
-  }
   if(previewStars){previewStars.scale.setScalar(L/10);previewStars.material.size=0.055*L}
   previewScene.fog.density=0.11/L;
   previewControls.minDistance=L*0.35;
@@ -9858,6 +10711,7 @@ function renderPreview3D(now,dt){
 
 /* ---------- 3D 战斗 ---------- */
 var battleRenderer=null,battleScene=null,battleCamera=null,battleControls=null;
+var battleBG=null; /* SCENE_BG_V1 逐关背景句柄 */
 var selRing3=null,lockRing3=null,lockLine3=null,trajLine3=null,wpMarkers3=[],rcsPool3=[];
 var battleGroup=null,battleIdleAt=0,battlePools=null,battleFlashLight=null;
 var particleGeo=null,particlePos=null,particleCol=null,particleMat=null;
@@ -9874,15 +10728,23 @@ function initBattle3D(){
   battleCamera=new THREE.PerspectiveCamera(45,1.78,0.5,60000); /* 场地×10 后远平面同步放大 */
   battleCamera.position.set(0,165,272);
   baseLights(battleScene,false,battleRenderer);
-  battleScene.add(makeStars(2600,26000,95,0.95)); /* LOCK_STAR_V1 双层星空 */
-  battleScene.add(makeStars(700,23000,190,0.9));
-  /* 星云 */
-  [[-7600,3600,-13200,0x1d5a74,12600],[8400,1700,-14400,0x6e3a26,10500],[0,-4800,-15200,0x24455e,13500]].forEach(function(n){
-    var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:GEO3D.dot,color:n[3],transparent:true,
-      opacity:0.30,blending:THREE.AdditiveBlending,depthWrite:false,fog:false})); /* LOCK_STAR_V1 */
-    sp.position.set(n[0],n[1],n[2]);sp.scale.set(n[4],n[4]*0.62,1);
-    battleScene.add(sp);
-  });
+  /* SCENE_BG_V1 逐关程序化背景取代 LOCK_STAR_V1 双层星点+3 张星云：
+     SceneBG 自带三层星点/逐关星云（已压暗、跟随相机），叠加 LOCK 的
+     3300 颗 opacity 0.95/0.9 静态星点与 0.30 星云必然过亮，故不并存；
+     makeStars 本体（fog:false）与锁定框保留，创建失败兜底 LOCK 双层 */
+  battleBG=null;
+  try{
+    if(window.SceneBG)battleBG=SceneBG.create(battleScene,{
+      level:(state.battle?state.battle.nodeIdx:0),
+      quality:"auto",applyEnv:true,autoDegrade:true});
+  }catch(e){
+    if(window.console)console.error("[SCENE_BG_V1] create failed",e);
+    battleBG=null;
+  }
+  if(!battleBG){
+    battleScene.add(makeStars(2600,26000,95,0.95));
+    battleScene.add(makeStars(700,23000,190,0.9));
+  }
   var grid=new THREE.GridHelper(16000,160,0x24455e,0x16283a); /* 1 千米一格，覆盖 10 倍场地 */
   grid.position.y=-115;grid.material.transparent=true;grid.material.opacity=0.13;
   battleScene.add(grid);
@@ -11148,6 +12010,11 @@ function renderBattle3D(now,dt){
     (helmActive()?" · 第三人称 · "+HELM_GEARS[b.helm.gear].name+
       (b.helm.autoLock?" · 自动锁定":" · 手动锁定")
       :(window.innerWidth<680?"":" · "+(b.viewMode==="top"?"俯视":(b.viewMode==="side"?"侧视":"透视"))+" · 点舰操控"));
+  /* SCENE_BG_V1 背景全跟随相机+慢漂移（dt 秒，渲染前更新） */
+  if(battleBG&&battleCamera){
+    battleBG.resize(battleRenderer.domElement.height,battleCamera.fov);
+    battleBG.update(dt,t,battleCamera);
+  }
   battleRenderer.render(battleScene,battleCamera);
 }
 
