@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>未央舰队 Demo</title>
-<meta name="weiyang-build" content="20270102-023940-c6fb10c6"><!-- weiyang-build:20270102-023940-c6fb10c6 -->
+<meta name="weiyang-build" content="20270102-024414-e9f9f9c3"><!-- weiyang-build:20270102-024414-e9f9f9c3 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -1555,7 +1555,7 @@ body.battle-immersive-on{overflow:hidden}
   </section>
 </div>
 <div id="toast" role="status"></div>
-<script src="assets/models/asset16.js?v=20270102-023940-c6fb10c6"></script>
+<script src="assets/models/asset16.js?v=20270102-024414-e9f9f9c3"></script>
 <script>
 "use strict";
 /* ================= 测试模式 =================
@@ -3494,11 +3494,13 @@ function altCtlText(ctl){
     (ctl.blockerName?"，"+esc(ctl.blockerName)+" 挡炮线":"")+"）";
 }
 /* ===== MFX_PATCH_V1 导弹特效: 预分配环形粒子池 + 发射/烟迹/命中 =====
-   kind: 0 火花 1 烟 2 火球 3 闪光。池分两区: 爆发区(前45%)与烟迹区(后55%),
-   烟满只覆盖最旧的烟, 不挤掉爆炸/闪光。每场战斗预分配 2400 槽一次,
+   TRAIL_PATCH_V1: 导弹改细渐变透明拖尾(交叉细带+顶点色渐隐), 去双层锥体
+   大尾焰与飞行烟迹粒子, 发射/命中克制, 粒子预算下调; 敌我分色保留。
+   kind: 0 火花 1 烟 2 火球 3 闪光。池分两区: 爆发区(前65%)与烟区(后35%),
+   烟满只覆盖最旧的烟, 不挤掉爆炸/闪光。每场战斗预分配 1500 槽一次,
    之后零 new 对象; 存活总量按舰队规模/移动端/减少动态分档封顶。
    降载判断复用现有 bigFleet(>18 舰停更舰尾粒子) 与 IS_MOBILE。 */
-var MFX_POOL_MAX=2400;
+var MFX_POOL_MAX=1500; /* TRAIL_PATCH_V1 预算下调: 飞行烟迹取消, 2400->1500 */
 function mfxBudget(b){
   var units=(b&&b.units)?b.units.length:0;
   var mobile=(typeof IS_MOBILE!=="undefined"&&IS_MOBILE)?1:0;
@@ -3507,10 +3509,10 @@ function mfxBudget(b){
   var key=units*8+mobile*4+reduced*2+big;
   if(b&&b._mfxKey===key&&b._mfxBudget)return b._mfxBudget;
   var cap,scale,smokeInt;
-  if(reduced){cap=700;scale=0.30;smokeInt=0.160}
-  else if(units>72){cap=mobile?900:1500;scale=mobile?0.30:0.45;smokeInt=mobile?0.150:0.100}
-  else if(big){cap=mobile?1200:1900;scale=mobile?0.45:0.65;smokeInt=mobile?0.110:0.070}
-  else{cap=mobile?1500:2400;scale=mobile?0.65:1;smokeInt=mobile?0.080:0.045}
+  if(reduced){cap=450;scale=0.30;smokeInt=0.160}
+  else if(units>72){cap=mobile?600:950;scale=mobile?0.30:0.45;smokeInt=mobile?0.150:0.100}
+  else if(big){cap=mobile?800:1200;scale=mobile?0.45:0.65;smokeInt=mobile?0.110:0.070}
+  else{cap=mobile?950:1500;scale=mobile?0.65:1;smokeInt=mobile?0.080:0.045}
   var bud={cap:cap,scale:scale,smokeInt:smokeInt,units:units,mobile:!!mobile,big:!!big};
   if(b){b._mfxKey=key;b._mfxBudget=bud}
   return bud;
@@ -3530,7 +3532,7 @@ function mfxCount(n,bud,min){
 }
 function mfxSpawn(b,kind,x,y,alt,vx,vy,vh,life,size,color,alpha,grow){
   var bud=mfxBudget(b),pool=mfxPool(b),idx;
-  var smokeCap=Math.floor(bud.cap*0.55);
+  var smokeCap=Math.floor(bud.cap*0.35); /* 烟仅发射/命中少量, 区占比下调 */
   if(kind===1){idx=MFX_POOL_MAX-smokeCap+(b.mfxHeadS%smokeCap);b.mfxHeadS++}
   else{idx=b.mfxHeadB%(bud.cap-smokeCap);b.mfxHeadB++}
   var p=pool[idx];
@@ -3543,60 +3545,60 @@ function mfxFlash3D(x,y,alt,size,color,life,light,prio){
   if(typeof spawnFlash3D!=="function"||typeof MAP_DIV!=="number")return;
   spawnFlash3D((x-640)/MAP_DIV,(alt||0)+6,(y-360)/MAP_DIV,size,color,life,light,prio);
 }
-/* 发射: 短闪 + 后喷火舌 + 扩散烟团 + 火花; 玩家冷蓝白 / 敌方暖橙 */
+/* 发射(克制): 短闪 + 少量后喷火舌/烟团/火花; 玩家冷蓝白 / 敌方暖橙 */
 function mfxLaunch(b,x,y,alt,side,ux,uy){
   var bud=mfxBudget(b),player=side==="player";
   var off=(Math.random()-0.5)*30; /* 双发齐射时两团烟错开, 不叠成一团 */
   var ox=x-uy*off,oy=y+ux*off,i,a,v;
-  mfxSpawn(b,3,ox,oy,alt,-ux*60,-uy*60,0,0.13,9,
-    player?"#dff4ff":"#ffe2b8",1,1.6);
-  var nf=mfxCount(3,bud,1);
+  mfxSpawn(b,3,ox,oy,alt,-ux*60,-uy*60,0,0.11,6.5,
+    player?"#dff4ff":"#ffe2b8",1,1.2);
+  var nf=mfxCount(2,bud,1);
   for(i=0;i<nf;i++){
     v=120+Math.random()*190;
     mfxSpawn(b,2,ox-ux*10,oy-uy*10,alt,
       -ux*v-uy*(Math.random()-0.5)*90,-uy*v+ux*(Math.random()-0.5)*90,
-      (Math.random()-0.5)*14,0.22+Math.random()*0.13,5+Math.random()*2.4,
-      player?"#7fd8ff":"#ff9a3d",0.9,1.2);
+      (Math.random()-0.5)*14,0.16+Math.random()*0.09,3.0+Math.random()*1.4,
+      player?"#7fd8ff":"#ff9a3d",0.75,0.9);
   }
-  var ns=mfxCount(9,bud,2);
+  var ns=mfxCount(4,bud,1);
   for(i=0;i<ns;i++){
     v=35+Math.random()*95;
     mfxSpawn(b,1,ox-ux*14,oy-uy*14,alt+(Math.random()-0.5)*8,
       -ux*v-uy*(Math.random()-0.5)*140,-uy*v+ux*(Math.random()-0.5)*140,
-      3+Math.random()*8,0.7+Math.random()*0.55,5.5+Math.random()*3.2,
-      player?"#9fc6dd":"#d8a583",0.30,2.4);
+      3+Math.random()*8,0.55+Math.random()*0.40,3.2+Math.random()*1.8,
+      player?"#9fc6dd":"#d8a583",0.16,1.8);
   }
-  var nk=mfxCount(5,bud,1),back=Math.atan2(-uy,-ux);
+  var nk=mfxCount(3,bud,1),back=Math.atan2(-uy,-ux);
   for(i=0;i<nk;i++){
     a=back+(Math.random()-0.5)*1.6;v=180+Math.random()*340;
     mfxSpawn(b,0,ox,oy,alt,Math.cos(a)*v,Math.sin(a)*v,
       (Math.random()-0.5)*30,0.3+Math.random()*0.35,2+Math.random()*1.4,
       player?"#bfe9ff":"#ffb35c",0.95,0);
   }
-  mfxFlash3D(ox,oy,alt,player?25:28,player?0x9fdcff:0xffa050,0.16,5200,0);
+  mfxFlash3D(ox,oy,alt,player?15:17,player?0x9fdcff:0xffa050,0.13,2400,0);
 }
 /* 命中爆炸: 闪光+火球+碎片火花+烟; shieldFrac>=1 全护盾命中(青蓝), 否则舰体(橙红),
    部分破盾混青蓝火花。只做特效, 不碰伤害结算。 */
 function mfxHit(b,x,y,alt,shieldFrac,side){
   var bud=mfxBudget(b),shield=shieldFrac>=0.999,partial=shieldFrac>0.001&&!shield;
   var i,a,v;
-  mfxSpawn(b,3,x,y,alt,0,0,0,0.16,shield?10:12.5,
-    shield?"#e2f6ff":"#fff0d0",1,1.7);
+  mfxSpawn(b,3,x,y,alt,0,0,0,0.14,shield?8:9.5,
+    shield?"#e2f6ff":"#fff0d0",1,1.4);
   var nf=mfxCount(shield?3:4,bud,1);
   for(i=0;i<nf;i++){
     a=Math.random()*Math.PI*2;v=55+Math.random()*165;
     mfxSpawn(b,2,x,y,alt,Math.cos(a)*v,Math.sin(a)*v,(Math.random()-0.5)*22,
-      0.30+Math.random()*0.20,7+Math.random()*3.4,
-      shield?"#57c8ff":(i%2?"#ff7a3d":"#ffb35c"),0.9,1.8);
+      0.24+Math.random()*0.16,4.8+Math.random()*2.2,
+      shield?"#57c8ff":(i%2?"#ff7a3d":"#ffb35c"),0.8,1.4);
   }
-  var ns=mfxCount(shield?4:8,bud,2);
+  var ns=mfxCount(shield?3:5,bud,1);
   for(i=0;i<ns;i++){
     a=Math.random()*Math.PI*2;v=28+Math.random()*115;
     mfxSpawn(b,1,x,y,alt+(Math.random()-0.5)*10,Math.cos(a)*v,Math.sin(a)*v,
-      4+Math.random()*9,0.9+Math.random()*0.65,6+Math.random()*3.4,
-      shield?"#8fb8cc":"#8a7a6e",shield?0.22:0.34,2.6);
+      4+Math.random()*9,0.7+Math.random()*0.50,4.0+Math.random()*2.2,
+      shield?"#8fb8cc":"#8a7a6e",shield?0.14:0.20,2.0);
   }
-  var nk=mfxCount(shield?14:18,bud,4);
+  var nk=mfxCount(shield?10:13,bud,3);
   for(i=0;i<nk;i++){
     a=Math.random()*Math.PI*2;
     v=shield?320+Math.random()*440:260+Math.random()*420;
@@ -3605,31 +3607,17 @@ function mfxHit(b,x,y,alt,shieldFrac,side){
       shield||(partial&&i%3===0)?(i%2?"#7fd8ff":"#dff4ff"):(i%2?"#ffb35c":"#ff7a5c"),
       0.98,0);
   }
-  mfxFlash3D(x,y,alt,shield?34:46,shield?0x7fd8ff:0xffb35c,
-    shield?0.30:0.42,shield?13000:22000,1);
+  mfxFlash3D(x,y,alt,shield?25:33,shield?0x7fd8ff:0xffb35c,
+    shield?0.26:0.36,shield?7500:12500,1);
 }
-/* 飞行烟迹: 按预算间隔采样入池(替代旧 p.trail 每帧 new 对象+filter),
-   烟速低、留轨迹曲线, 制导转弯可读; 小舰队档额外混亮芯火舌粒子。 */
+/* 飞行拖尾(TRAIL_PATCH_V1): 不再采样烟迹/火舌粒子入池, 改几何细带
+   渐变拖尾(3D 见 trailGeometry3D, 2D 见渐变细线); 本函数只同步弹道
+   高度供其它特效取用, 零粒子开销。 */
 function mfxSmokeTrail(b,p,dt){
-  var bud=mfxBudget(b);
-  p.mfxAcc=(p.mfxAcc||0)+dt;
-  if(p.mfxAcc<bud.smokeInt)return;
-  p.mfxAcc=p.mfxAcc%bud.smokeInt; /* 大步长也只补一颗, 不爆量 */
-  var sp=Math.hypot(p.vx,p.vy)||1,ux=p.vx/sp,uy=p.vy/sp;
   var prog=p.d0?Math.max(0,Math.min(1,
     1-Math.hypot(p.target.x-p.x,p.target.y-p.y)/p.d0)):1;
-  var alt=(p.alt0||0)+(((p.target.alt)||0)-(p.alt0||0))*prog
-    +Math.sin(prog*Math.PI)*36; /* 与 3D 弹体高度公式一致, 烟不脱节 */
-  p.altCur=alt;
-  var player=p.side==="player";
-  mfxSpawn(b,1,p.x-ux*18,p.y-uy*18,alt,
-    -p.vx*0.035-uy*(Math.random()-0.5)*38,
-    -p.vy*0.035+ux*(Math.random()-0.5)*38,
-    3+Math.random()*6,0.95,4.6+Math.random()*1.7,
-    player?"#9fc6dd":"#d8a583",0.34,2.3);
-  if(bud.scale>=0.65&&Math.random()<0.35)
-    mfxSpawn(b,2,p.x-ux*14,p.y-uy*14,alt,-p.vx*0.10,-p.vy*0.10,0,
-      0.18,3.1,player?"#7fd8ff":"#ff9a3d",0.75,0.8);
+  p.altCur=(p.alt0||0)+(((p.target.alt)||0)-(p.alt0||0))*prog
+    +Math.sin(prog*Math.PI)*36; /* 与 3D 弹体高度公式一致 */
 }
 function mfxUpdateParticles(b,dt){
   if(!b.mfxPool)return;
@@ -3740,6 +3728,46 @@ function dealDamage(target,dmg,source,kind,altCtl){
     }
   }
 }
+/* LEAD_PATCH_V1 敌方对玩家操控舰的速度提前量 + 有限制导。
+   仅 u.enemy && isHelmUnit(target) 时启用; 非操控目标/我方武器保持原逻辑。
+   主炮/无人机按弹速解拦截方程瞄预测点, 命中改几何小半径三维判定;
+   导弹改有限转向制导(助推惯性+低频更新+转向率封顶+末段惯性),
+   使直线航行被命中、持续机动(转弯/横移/加减速/俯仰)可脱靶。
+   火控测速滞后 tau: 速度估计 Vest=V-A*tau, 匀速直线精确、机动预测滞后。 */
+var LEAD_TAU=0.22,LEAD_MISSILE_TURN=0.30,LEAD_MISSILE_BOOST=0.35,
+  LEAD_MISSILE_UPDATE=0.45,LEAD_MISSILE_TERMINAL=0.50;
+function leadHitRadius(target){
+  return Math.max(6,Math.min(20,0.46*Math.sqrt(hullDef(target.hull).len)));
+}
+function leadSpeed(kind,d){
+  return kind==="missile"?Math.max(650,Math.min(1900,d/2.0))
+    :(kind==="drone"?Math.max(1400,Math.min(3800,d/0.85))
+      :Math.max(1600,Math.min(5600,d/0.5)));
+}
+function leadEstVel(target){
+  var ax=target.accelX||0,ay=target.accelY||0,am=Math.hypot(ax,ay);
+  if(am>240){ax*=240/am;ay*=240/am}
+  return {x:(target.vx||0)-ax*LEAD_TAU,y:(target.vy||0)-ay*LEAD_TAU};
+}
+function leadSolve(sx,sy,target,kind){
+  var ev=leadEstVel(target),rx=target.x-sx,ry=target.y-sy;
+  var t=Math.hypot(rx,ry)/leadSpeed(kind,Math.hypot(rx,ry));
+  for(var i=0;i<5;i++){
+    var sp=leadSpeed(kind,Math.hypot(target.x+ev.x*t-sx,target.y+ev.y*t-sy));
+    var a=ev.x*ev.x+ev.y*ev.y-sp*sp,b=2*(rx*ev.x+ry*ev.y),c=rx*rx+ry*ry;
+    var disc=b*b-4*a*c;
+    if(disc<0||Math.abs(a)<1e-9)break;
+    var sq=Math.sqrt(disc),r1=(-b+sq)/(2*a),r2=(-b-sq)/(2*a);
+    var nt=(r1>0&&r2>0)?Math.min(r1,r2):(r1>0?r1:r2);
+    if(!(nt>0)||!isFinite(nt))break;
+    if(Math.abs(nt-t)<1e-4){t=nt;break}
+    t=nt;
+  }
+  return {x:target.x+ev.x*t,y:target.y+ev.y*t,t:t};
+}
+function leadGauss(){ /* 近似标准正态(3 个均匀之和), 瞄准散布用 */
+  return (Math.random()+Math.random()+Math.random()-1.5)*2;
+}
 function fireProjectile(u,target,kind,dmg){
   var b=state.battle;
   /* 出膛点按舰长适配：主炮/导弹自舰首方向出膛，无人机自朝向目标一侧的
@@ -3751,12 +3779,19 @@ function fireProjectile(u,target,kind,dmg){
     var orbitR=(shipLen3D(u.hull)*0.62+20)*MAP_DIV*0.92;
     sx=u.x+Math.cos(ta)*orbitR;sy=u.y+Math.sin(ta)*orbitR;
   }
-  var dx=target.x-sx,dy=target.y-sy,d=Math.hypot(dx,dy)||1;
+  /* LEAD_PATCH_V1: 敌方打操控舰时瞄拦截预测点(+散布), 其余瞄当前位置 */
+  var lead=(u.enemy&&isHelmUnit(target))?leadSolve(sx,sy,target,kind):null;
+  var aimX=target.x,aimY=target.y,leadR=0;
+  if(lead){
+    leadR=leadHitRadius(target);
+    aimX=lead.x+leadGauss()*leadR*0.4;
+    aimY=lead.y+leadGauss()*leadR*0.4;
+  }
+  var dx=aimX-sx,dy=aimY-sy,d=Math.hypot(dx,dy)||1;
   /* 弹速随 10 倍场地放大：炮弹约 0.5 秒跨场、导弹约 2 秒、无人机往返
      加速（去程约 0.85 秒跨场、返航另有高速段，见 updateDroneProjectile），
      寿命按实际距离留足余量，不再半途消失。 */
-  var speed=kind==="missile"?Math.max(650,Math.min(1900,d/2.0))
-    :(kind==="drone"?Math.max(1400,Math.min(3800,d/0.85)):Math.max(1600,Math.min(5600,d/0.5)));
+  var speed=leadSpeed(kind,d);
   b.projectiles.push({x:sx,y:sy,vx:dx/d*speed,vy:dy/d*speed,target:target,dmg:dmg,kind:kind,
     side:u.side,source:u,life:d/speed*1.8+(kind==="drone"?5.5:1.5),maxSpeed:speed*1.15,accel:speed*1.4,trail:[],mfxAcc:Math.random()*0.04,
     alt0:u.alt||0,d0:d, /* 弹道高度自出膛层渐变到目标层 */
@@ -3766,7 +3801,10 @@ function fireProjectile(u,target,kind,dmg){
     atkT:0,laserCd:0.10,pulses:0,
     squad:Math.max(1,Math.min(3,Math.ceil((u.stats.drones||1)/4))),
     droneScale:Math.max(0.8,Math.min(1.8,hullDef(u.hull).len/850)),
-    altCtl:altitudeFireControl(u,target,kind)}); /* 开火瞬间高度/遮挡快照 */
+    altCtl:altitudeFireControl(u,target,kind), /* 开火瞬间高度/遮挡快照 */
+    lead:!!lead,leadR:leadR,leadT:lead?lead.t:0,leadAge:0,
+    leadAlt:lead?(target.alt||0)+(target.vAlt||0)*lead.t:null,
+    leadAimX:aimX,leadAimY:aimY,leadNextUpd:LEAD_MISSILE_BOOST});
   if(kind==="missile")mfxLaunch(b,sx,sy,u.alt||0,u.side,dx/d,dy/d);
 }
 /* 无人机返航：打击完成、目标被击毁或去程超时即召回，不再凭空消失。
@@ -3805,6 +3843,7 @@ function updateDroneProjectile(p,dt){
       /* DRONE_LASER_V1: 飞往敌舰附近环绕站位，用激光脉冲攻击，
          不再撞击结算。站位半径按目标舰长，激光总伤=原单发伤害
          分 4 脉冲（0.30s 间隔），DPS 口径不变。 */
+      if(p.lead)p.leadAge=(p.leadAge||0)+dt; /* LEAD_PATCH_V1 */
       var tg=p.target;
       var orbitR=95+hullDef(tg.hull).len*0.085;
       p.orbitA+=(p.orbitDir||1)*dt*(p.phase==="attack"?330/Math.max(80,orbitR):0.25);
@@ -3999,13 +4038,44 @@ function updateBattle(dt){
     p.life-=dt;
     if(p.kind==="drone")return updateDroneProjectile(p,dt);
     if(p.life<=0)return false;
+    if(p.lead)p.leadAge=(p.leadAge||0)+dt; /* LEAD_PATCH_V1 */
     if(p.kind==="missile"&&p.target.alive){
-      var dx=p.target.x-p.x,dy=p.target.y-p.y,d=Math.hypot(dx,dy)||1;
-      var acc=p.accel||1400;
-      p.vx+=dx/d*acc*dt;p.vy+=dy/d*acc*dt;
-      var sp=Math.hypot(p.vx,p.vy),max=p.maxSpeed||1900;
-      if(sp>max){p.vx*=max/sp;p.vy*=max/sp}
-      mfxSmokeTrail(b,p,dt);
+      if(p.lead){
+        /* LEAD_PATCH_V1 有限制导: 助推段惯性; 之后每 LEAD_MISSILE_UPDATE
+           按滞后速度估计更新拦截点, 转向率封顶; 末段 LEAD_MISSILE_TERMINAL
+           与预测时刻 1.25 倍后惯性飞行, 机动可甩脱、直线仍命中。 */
+        var ldx=p.target.x-p.x,ldy=p.target.y-p.y,ld=Math.hypot(ldx,ldy)||1;
+        var closing=Math.max(150,
+          -(ldx*((p.target.vx||0)-p.vx)+ldy*((p.target.vy||0)-p.vy))/ld);
+        var tgo=ld/closing;
+        if(p.leadAge>LEAD_MISSILE_BOOST&&p.leadAge<p.leadT*1.25
+           &&tgo>LEAD_MISSILE_TERMINAL){
+          if(p.leadAge>=p.leadNextUpd){
+            var ev=leadEstVel(p.target);
+            p.leadAimX=p.target.x+ev.x*tgo;
+            p.leadAimY=p.target.y+ev.y*tgo;
+            p.leadNextUpd=p.leadAge+LEAD_MISSILE_UPDATE;
+          }
+          var curA=Math.atan2(p.vy,p.vx);
+          var wantA=Math.atan2(p.leadAimY-p.y,p.leadAimX-p.x);
+          var dhA=wantA-curA;
+          while(dhA>Math.PI)dhA-=Math.PI*2;
+          while(dhA<-Math.PI)dhA+=Math.PI*2;
+          var maxDh=LEAD_MISSILE_TURN*dt;
+          dhA=Math.max(-maxDh,Math.min(maxDh,dhA));
+          var lsp=Math.min(p.maxSpeed||1900,
+            Math.hypot(p.vx,p.vy)+(p.accel||1400)*0.36*dt);
+          p.vx=Math.cos(curA+dhA)*lsp;p.vy=Math.sin(curA+dhA)*lsp;
+        }
+        mfxSmokeTrail(b,p,dt);
+      }else{
+        var dx=p.target.x-p.x,dy=p.target.y-p.y,d=Math.hypot(dx,dy)||1;
+        var acc=p.accel||1400;
+        p.vx+=dx/d*acc*dt;p.vy+=dy/d*acc*dt;
+        var sp=Math.hypot(p.vx,p.vy),max=p.maxSpeed||1900;
+        if(sp>max){p.vx*=max/sp;p.vy*=max/sp}
+        mfxSmokeTrail(b,p,dt);
+      }
     }
     var px0=p.x,py0=p.y;
     p.x+=p.vx*dt;p.y+=p.vy*dt;
@@ -4014,10 +4084,23 @@ function updateBattle(dt){
       var sx2=p.x-px0,sy2=p.y-py0,seg2=sx2*sx2+sy2*sy2||1;
       var tt=Math.max(0,Math.min(1,((p.target.x-px0)*sx2+(p.target.y-py0)*sy2)/seg2));
       var hitD=Math.hypot(p.target.x-(px0+sx2*tt),p.target.y-(py0+sy2*tt));
-      if(hitD<30+hullDef(p.target.hull).len/20){
+      var effD=hitD,hitR=30+hullDef(p.target.hull).len/20;
+      if(p.lead){ /* LEAD_PATCH_V1: 与瞄准一致的几何判定, 变向真脱靶 */
+        hitR=p.leadR;
+        if(p.kind==="shell"){ /* 主炮含高度: 弹道高度渐变到预测高度 */
+          var ageFrac=p.leadT>0?Math.min(1,p.leadAge/p.leadT):1;
+          var pAltNow=(p.alt0||0)+((p.leadAlt||0)-(p.alt0||0))*ageFrac;
+          effD=Math.hypot(hitD,(pAltNow-(p.target.alt||0))*1.5);
+        } /* 导弹高度由导引头跟踪, 只判平面距离 */
+      }
+      if(effD<hitR){
         dealDamage(p.target,p.dmg,p.source,p.kind,p.altCtl);
         return false;
       }
+    }
+    if(p.lead&&p.kind==="missile"&&p.leadAge>p.leadT*1.25+0.9){
+      spawnParticles(p.x,p.y,8,"#ffb35c",260,2.2,{alt:p.target.alt||0});
+      return false; /* LEAD_PATCH_V1: 脱靶导弹惯性段结束自毁, 不再绕回追踪 */
     }
     if(!p.target.alive)return false;
     return p.x>-12000&&p.x<13280&&p.y>-12000&&p.y<12720;
@@ -5469,24 +5552,24 @@ function drawBattle(now){
   /* 弹道 */
   b.projectiles.forEach(function(p){
     if(p.kind==="missile"){
-      /* 烟迹走粒子池(见 mfxSmokeTrail); 本体双层尾焰随速度拉伸, 敌我分色 */
+      /* TRAIL_PATCH_V1 细渐变拖尾: 一道细线头部亮尾部透明, 敌我分色 */
       var ang=Math.atan2(p.vy,p.vx);
       var msp=Math.hypot(p.vx,p.vy);
-      var stretch=Math.max(0.55,Math.min(1.55,msp/1350))
-        *(1+0.10*Math.sin(now*0.045+p.x*0.01));
+      var stretch=Math.max(0.55,Math.min(1.55,msp/1350));
       var player=p.side==="player";
       ctx.save();ctx.translate(p.x,p.y);ctx.rotate(ang);
-      ctx.fillStyle=player?"rgba(64,170,255,.55)":"rgba(255,110,40,.60)"; /* 外焰 */
-      ctx.beginPath();ctx.moveTo(-7,-3.4);ctx.lineTo(-7-17*stretch,0);
-      ctx.lineTo(-7,3.4);ctx.closePath();ctx.fill();
-      ctx.fillStyle=player?"rgba(220,245,255,.95)":"rgba(255,214,150,.95)"; /* 亮芯 */
-      ctx.beginPath();ctx.moveTo(-7,-1.7);ctx.lineTo(-7-10*stretch,0);
-      ctx.lineTo(-7,1.7);ctx.closePath();ctx.fill();
+      var tlen2=10+30*stretch; /* 长约27-57, 与 3D 拖尾同档 */
+      var grad=ctx.createLinearGradient(-7,0,-7-tlen2,0);
+      grad.addColorStop(0,player?"rgba(190,235,255,.85)":"rgba(255,190,120,.85)");
+      grad.addColorStop(0.35,player?"rgba(110,200,255,.38)":"rgba(255,130,55,.40)");
+      grad.addColorStop(1,player?"rgba(80,170,255,0)":"rgba(255,110,40,0)");
+      ctx.strokeStyle=grad;ctx.lineWidth=2.2;ctx.lineCap="round";
+      ctx.beginPath();ctx.moveTo(-7,0);ctx.lineTo(-7-tlen2,0);ctx.stroke();
       ctx.fillStyle=player?"#e8f2f8":"#e8d8cc";ctx.fillRect(-7,-2.4,13,4.8);
       ctx.fillStyle=player?"#9fe2ff":"#ff8a3d";
       ctx.beginPath();ctx.moveTo(6,-2.4);ctx.lineTo(11,0);ctx.lineTo(6,2.4);ctx.closePath();ctx.fill();
-      ctx.fillStyle=player?"rgba(160,225,255,.95)":"rgba(255,170,80,.95)"; /* 头部亮点 */
-      ctx.beginPath();ctx.arc(10,0,3.4,0,7);ctx.fill();
+      ctx.fillStyle=player?"rgba(160,225,255,.9)":"rgba(255,170,80,.9)"; /* 头部亮点 */
+      ctx.beginPath();ctx.arc(10,0,2.4,0,7);ctx.fill();
       ctx.restore();
     }else if(p.kind==="drone"){
       /* 2D 无人机编队小模型：切角机身+双侧舱+尾焰点，朝速度/目标 */
@@ -8680,6 +8763,31 @@ function initBattle3D(){
   battleGroup=new THREE.Group();battleScene.add(battleGroup);
   buildPools3D();
 }
+/* TRAIL_PATCH_V1 导弹细拖尾几何(全池共享一份): 头部 x=0 向 -X 延伸
+   单位长, 交叉双细带(竖/横)防侧看消失, 宽度向尾收细, 顶点色亮度
+   (1-t)^1.7 渐隐——加色混合下黑=透明, 头部亮、尾部透明; 渲染时
+   只 scale 长度/宽度, 不逐帧改材质。 */
+function trailGeometry3D(){
+  if(trailGeometry3D._geo)return trailGeometry3D._geo;
+  var N=10,pos=[],col=[],idx=[],plane,i,t,hw,br,base,a;
+  for(plane=0;plane<2;plane++){
+    base=pos.length/3;
+    for(i=0;i<=N;i++){
+      t=i/N;
+      hw=0.5*Math.pow(1-t,0.65)+0.012; /* 头宽尾细, 尾端近收尖 */
+      br=Math.pow(1-t,1.7); /* 渐变透明(加色混合) */
+      if(plane===0)pos.push(-t,hw,0,-t,-hw,0);
+      else pos.push(-t,0,hw,-t,0,-hw);
+      col.push(br,br,br,br,br,br);
+      if(i<N){a=base+i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}
+    }
+  }
+  var g=new THREE.BufferGeometry();
+  g.setAttribute("position",new THREE.BufferAttribute(new Float32Array(pos),3));
+  g.setAttribute("color",new THREE.BufferAttribute(new Float32Array(col),3));
+  g.setIndex(idx);
+  trailGeometry3D._geo=g;return g;
+}
 function buildPools3D(){
   battlePools={shells:[],drones:[],missiles:[],beams:[],flashes:[],floaters:[]};
   var i,mesh;
@@ -8746,12 +8854,17 @@ function buildPools3D(){
   }
   function mfxHeadMat(color){
     return new THREE.SpriteMaterial({map:GEO3D.dot,color:color,transparent:true,
-      opacity:0.95,blending:THREE.AdditiveBlending,depthWrite:false});
+      opacity:0.8,blending:THREE.AdditiveBlending,depthWrite:false});
   }
-  battlePools.missileMats={
-    player:{outer:mfxMat(0x2f9fe8,0.42),inner:mfxMat(0xbfe9ff,0.85),
+  function mfxTrailMat(color,opacity){ /* 顶点色渐隐细带 */
+    return new THREE.MeshBasicMaterial({color:color,vertexColors:true,
+      transparent:true,opacity:opacity,blending:THREE.AdditiveBlending,
+      depthWrite:false,side:THREE.DoubleSide});
+  }
+  battlePools.missileMats={ /* 玩家冷蓝白 / 敌方暖橙, 拖尾细带渐隐 */
+    player:{trail:mfxTrailMat(0x7fd0ff,0.55),
       tip:mfxMat(0x9fe2ff,0.95),head:mfxHeadMat(0xa8e4ff)},
-    enemy:{outer:mfxMat(0xff6a26,0.48),inner:mfxMat(0xffd696,0.90),
+    enemy:{trail:mfxTrailMat(0xff8a3d,0.58),
       tip:mfxMat(0xff8a3d,0.95),head:mfxHeadMat(0xffb35c)}};
   for(i=0;i<84;i++){
     var mg=new THREE.Group();
@@ -8759,17 +8872,12 @@ function buildPools3D(){
     body.scale.set(2.6,14,2.6);body.rotation.z=Math.PI/2;mg.add(body);
     var tip=new THREE.Mesh(GEO3D.cone,battlePools.missileMats.player.tip);
     tip.scale.set(2.6,5.5,2.6);tip.rotation.z=-Math.PI/2;tip.position.x=9.5;mg.add(tip);
-    /* 双层尾焰锥(锥尖朝 -X): 长度在渲染时随速度拉伸, 精灵做不到定向拉伸故用锥体 */
-    var flameOuter=new THREE.Mesh(GEO3D.cone,battlePools.missileMats.player.outer);
-    flameOuter.rotation.z=Math.PI/2;flameOuter.renderOrder=8;
-    flameOuter.frustumCulled=false;mg.add(flameOuter);
-    var flameInner=new THREE.Mesh(GEO3D.cone,battlePools.missileMats.player.inner);
-    flameInner.rotation.z=Math.PI/2;flameInner.renderOrder=9;
-    flameInner.frustumCulled=false;mg.add(flameInner);
+    /* TRAIL_PATCH_V1 细渐变拖尾: 交叉细带(共享几何), 长度渲染时随速度拉伸 */
+    var trail=new THREE.Mesh(trailGeometry3D(),battlePools.missileMats.player.trail);
+    trail.renderOrder=8;trail.frustumCulled=false;mg.add(trail);
     var head=new THREE.Sprite(battlePools.missileMats.player.head);
-    head.scale.set(9.5,9.5,1);head.position.x=11;head.renderOrder=10;mg.add(head);
-    mg.userData={body:body,tip:tip,flameOuter:flameOuter,flameInner:flameInner,
-      head:head,mfxSide:null};
+    head.scale.set(6.2,6.2,1);head.position.x=11;head.renderOrder=10;mg.add(head);
+    mg.userData={body:body,tip:tip,trail:trail,head:head,mfxSide:null};
     mg.visible=false;battleGroup.add(mg);
     battlePools.missiles.push(mg);
   }
@@ -9221,8 +9329,11 @@ function renderBattle3D(now,dt){
     mesh.visible=true;
     var pProg=p.d0?Math.max(0,Math.min(1,1-Math.hypot(p.target.x-p.x,p.target.y-p.y)/p.d0)):1;
     var pAlt=(p.kind==="drone"&&p.altCur!==undefined)?p.altCur
-      :(p.alt0||0)+(((p.target.alt)||0)-(p.alt0||0))*pProg
-      +(p.kind==="missile"?Math.sin(pProg*Math.PI)*36:0);
+      :(p.lead&&p.kind==="shell") /* LEAD_PATCH_V1: 炮弹飞向预测高度 */
+        ?(p.alt0||0)+((p.leadAlt||0)-(p.alt0||0))
+          *(p.leadT>0?Math.min(1,(p.leadAge||0)/p.leadT):1)
+        :(p.alt0||0)+(((p.target.alt)||0)-(p.alt0||0))*pProg
+          +(p.kind==="missile"?Math.sin(pProg*Math.PI)*36:0);
     mesh.position.set((p.x-640)/MAP_DIV,pAlt+6,(p.y-360)/MAP_DIV);
     mesh.rotation.y=-Math.atan2(p.vy,p.vx);
     if(p.kind==="shell")mesh.scale.set((p.side==="player"?23:19)*tracerMul,
@@ -9264,21 +9375,18 @@ function renderBattle3D(now,dt){
       if(ud.mfxSide!==p.side){
         ud.mfxSide=p.side;
         ud.body.material=p.side==="player"?MAT3D.ally.hull:MAT3D.enemy.hull;
-        ud.tip.material=mm.tip;ud.flameOuter.material=mm.outer;
-        ud.flameInner.material=mm.inner;ud.head.material=mm.head;
+        ud.tip.material=mm.tip;ud.trail.material=mm.trail;ud.head.material=mm.head;
       }
       var msp=Math.hypot(p.vx,p.vy);
       var stretch=Math.max(0.55,Math.min(1.55,msp/1350));
       var flickAmp=REDUCED_MOTION?0.3:1;
-      var flick=1+flickAmp*(0.13*Math.sin(t*43+idx*2.39)
-        +0.06*Math.sin(t*97+idx*5.1));
-      var flen=(19+25*stretch)*flick; /* 外焰随速度拉伸 */
-      ud.flameOuter.scale.set(5.6,flen,5.6);
-      ud.flameOuter.position.x=-6.5-flen/2;
-      var ilen=flen*0.62; /* 亮芯短而细 */
-      ud.flameInner.scale.set(2.9,ilen,2.9);
-      ud.flameInner.position.x=-6.5-ilen/2;
-      var hs=9.5*(1+0.16*flickAmp*Math.sin(t*31+idx*3.7));
+      /* TRAIL_PATCH_V1 细渐变拖尾: 长随速度适度拉伸(约36-54), 宽仅约1.1
+         (旧双层锥外焰直径5.6), 头部贴弹尾向尾渐隐, 仅宽度微呼吸。 */
+      var tlen=26+18*stretch;
+      var twid=1.12*(1+flickAmp*0.07*Math.sin(t*31+idx*3.7));
+      ud.trail.scale.set(tlen,twid,twid);
+      ud.trail.position.x=-6.5;
+      var hs=6.2*(1+0.10*flickAmp*Math.sin(t*31+idx*3.7));
       ud.head.scale.set(hs,hs,1); /* 头部亮点脉冲, 远景可读 */
     }
   });
@@ -9345,7 +9453,7 @@ function renderBattle3D(now,dt){
         if(pass===0&&qp.kind===1)continue;
         if(pass===1&&qp.kind!==1)continue;
         var qf=qp.life/qp.max;
-        var qb=qp.kind===1?0.30*qf*(0.35+0.65*Math.min(1,(1-qf)*4))
+        var qb=qp.kind===1?0.20*qf*(0.35+0.65*Math.min(1,(1-qf)*4))
           :qp.kind===3?2.3*qf
           :qp.kind===2?1.55*qf
           :1.25*Math.max(0.12,qf);
