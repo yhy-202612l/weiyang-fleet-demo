@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>未央舰队 Demo</title>
-<meta name="weiyang-build" content="20270101-135514-5f01d76b"><!-- weiyang-build:20270101-135514-5f01d76b -->
+<meta name="weiyang-build" content="20270102-003431-9acd643b"><!-- weiyang-build:20270102-003431-9acd643b -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -1155,11 +1155,14 @@ body{overflow-x:clip}
   height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;
   /* 全屏去 clip-path/边框：整屏 clip 会让移动 GPU 每帧多走一遍离屏合成，
      是手机全屏卡死的主因之一；压在 WebGL 上的毛玻璃同理关掉改实底。 */
-  clip-path:none;border:none}
+  clip-path:none;border:none;
+  -webkit-backdrop-filter:none;backdrop-filter:none}
 #battlePanel.battle-immersive{position:fixed;inset:0;z-index:80;height:100vh;height:100dvh}
 #battlePanel:fullscreen .ship-ctl,#battlePanel.battle-immersive .ship-ctl,
 #battlePanel:fullscreen .helm-panel,#battlePanel.battle-immersive .helm-panel{
   -webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(7,13,22,.94)}
+#battlePanel:fullscreen .result-overlay,#battlePanel.battle-immersive .result-overlay{
+  -webkit-backdrop-filter:none;backdrop-filter:none}
 html:fullscreen .hud{-webkit-backdrop-filter:none;backdrop-filter:none}
 body.battle-immersive-on{overflow:hidden}
 #battlePanel:fullscreen .battle-stage,#battlePanel.battle-immersive .battle-stage{
@@ -1552,7 +1555,7 @@ body.battle-immersive-on{overflow:hidden}
   </section>
 </div>
 <div id="toast" role="status"></div>
-<script src="assets/models/asset16.js?v=20270101-135514-5f01d76b"></script>
+<script src="assets/models/asset16.js?v=20270102-003431-9acd643b"></script>
 <script>
 "use strict";
 /* ================= 测试模式 =================
@@ -5578,6 +5581,7 @@ var MODEL_LOAD_RETRIES=2;
 var modelLoadQueue=[],modelLoadActive=0,modelLoadSeq=0;
 var modelLoadInitialTotal=0,modelLoadInitialPending=0,modelLoadSucceeded=0;
 var modelLoadState={},modelLoadFailed={}; /* id -> queued|loading|done|failed / 失败任务 */
+var modelLoadCurrent={}; /* id -> 当前任务对象：手动重试换新对象，旧任务回调靠身份+代次作废 */
 var FULL_TEMPLATE_CACHE_MAX=2; /* 高模模板驻留上限（含工业 LOD0），移动端同此 */
 var fullTemplateUse={},fullTemplateUseSeq=0; /* 模板键 -> 最近点开序号（LRU） */
 var modelPreviewRefreshTimer=null,modelLoadStarted=false;
@@ -5608,10 +5612,11 @@ function modelTaskPriority(kind,key){
 function enqueueModel(kind,key,url,initial,countTotal){
   var id=kind+":"+key,st=modelLoadState[id];
   if(st==="queued"||st==="loading"||st==="done")return null;
-  var task={id:id,kind:kind,key:key,url:url,initial:!!initial,attempt:0,
+  var task={id:id,kind:kind,key:key,url:url,initial:!!initial,attempt:0,attemptSeq:0,
     seq:modelLoadSeq++,priority:modelTaskPriority(kind,key),
     label:modelTaskLabel(kind,key),slotHeld:false};
   modelLoadState[id]="queued";
+  modelLoadCurrent[id]=task;
   delete modelLoadFailed[id];
   modelLoadQueue.push(task);
   if(task.initial){
@@ -5645,33 +5650,76 @@ function pumpModelQueue(){
 function releaseModelSlot(task){
   if(task.slotHeld){task.slotHeld=false;modelLoadActive--}
 }
+/* 当前尝试判定：任务身份（手动重试会换新任务对象）+ 代次
+   attemptSeq（每次 attemptModelLoad 递增）+ 状态未落定，三者
+   全对才处理回调。超时判负后旧请求迟到成功/报错、重试已开始
+   后旧尝试迟到、最终失败或手动重试后旧任务迟到，全部在此
+   作废：不计数、不释放槽，pending/槽只由当前尝试的终局
+   （succeedModel / failModelAttempt 最终失败）恰好结算一次。
+   迟到成功宁可丢弃等重试结果，不采用，避免双扣 pending、
+   提前 modelsReady 或把新任务的槽提前/永不释放。 */
+function isCurrentModelAttempt(task,attemptSeq){
+  var st=modelLoadState[task.id];
+  return modelLoadCurrent[task.id]===task
+    &&task.attemptSeq===attemptSeq
+    &&st!=="done"&&st!=="failed";
+}
+/* 丢弃迟到 gltf 时尽量释放其几何/纹理/材质（按 uuid 去重，
+   同 disposeFullTemplate）；释放失败不影响计数/槽结算。 */
+function disposeDiscardedGltf(gltf){
+  try{
+    var scene=gltf&&(gltf.scene||gltf);
+    if(!scene||!scene.traverse)return;
+    var geos={},mats={},texs={};
+    function collectMat(m){
+      if(!m||mats[m.uuid])return;
+      mats[m.uuid]=m;
+      for(var k in m){var v=m[k];if(v&&v.isTexture)texs[v.uuid]=v}
+    }
+    scene.traverse(function(o){
+      if(o.geometry)geos[o.geometry.uuid]=o.geometry;
+      if(o.material){
+        if(Array.isArray(o.material))o.material.forEach(collectMat);
+        else collectMat(o.material);
+      }
+    });
+    Object.keys(geos).forEach(function(u){geos[u].dispose()});
+    Object.keys(texs).forEach(function(u){texs[u].dispose()});
+    Object.keys(mats).forEach(function(u){mats[u].dispose()});
+  }catch(e){/* 丢弃件释放异常不阻断加载治理 */}
+}
 function attemptModelLoad(task){
   task.attempt++;
-  var attemptNo=task.attempt,settled=false;
+  var attemptNo=task.attempt,attemptSeq=++task.attemptSeq,settled=false;
   var timer=setTimeout(function(){
     if(settled)return;
     settled=true;
+    if(!isCurrentModelAttempt(task,attemptSeq))return;
     failModelAttempt(task,attemptNo,
-      new Error("加载超时（"+(MODEL_LOAD_TIMEOUT_MS/1000)+"s）"));
+      new Error("加载超时（"+(MODEL_LOAD_TIMEOUT_MS/1000)+"s）"),attemptSeq);
   },MODEL_LOAD_TIMEOUT_MS);
   function onOk(gltf){
-    if(modelLoadState[task.id]==="done")return;
-    /* 本次尝试已超时但旧请求迟到成功：仍采用，避免白等重试；
-       重试定时器/在途尝试会因 done 状态自动作废。 */
+    /* settled=本尝试已超时判负；身份/代次不符或已 done/failed
+       =过期回调。迟到成功一律丢弃并释放，不计数、不释放槽。 */
+    if(settled||!isCurrentModelAttempt(task,attemptSeq)){
+      disposeDiscardedGltf(gltf);
+      return;
+    }
     settled=true;
     clearTimeout(timer);
     try{processModel(task,gltf)}
     catch(e){
-      if(attemptNo===task.attempt)failModelAttempt(task,attemptNo,e);
+      failModelAttempt(task,attemptNo,e,attemptSeq);
       return;
     }
-    succeedModel(task);
+    succeedModel(task,attemptSeq);
   }
   function onErr(err){
     if(settled)return; /* 已按超时处理，旧请求报错不重复消耗重试 */
     settled=true;
     clearTimeout(timer);
-    failModelAttempt(task,attemptNo,err);
+    if(!isCurrentModelAttempt(task,attemptSeq))return;
+    failModelAttempt(task,attemptNo,err,attemptSeq);
   }
   try{new THREE.GLTFLoader().load(task.url,onOk,undefined,onErr)}
   catch(e){onErr(e)}
@@ -5854,8 +5902,8 @@ function updateModelsReady(){
     modelsReady=false;
   }
 }
-function succeedModel(task){
-  if(modelLoadState[task.id]==="done")return;
+function succeedModel(task,attemptSeq){
+  if(!isCurrentModelAttempt(task,attemptSeq))return;
   modelLoadState[task.id]="done";
   delete modelLoadFailed[task.id];
   if(task.initial){modelLoadInitialPending--;modelLoadSucceeded++}
@@ -5873,15 +5921,17 @@ function succeedModel(task){
   updateModelLoadUI();
   pumpModelQueue();
 }
-function failModelAttempt(task,attemptNo,err){
-  if(modelLoadState[task.id]==="done"||attemptNo!==task.attempt)return;
+function failModelAttempt(task,attemptNo,err,attemptSeq){
+  if(!isCurrentModelAttempt(task,attemptSeq)
+     ||attemptNo!==task.attempt)return;
   if(window.console)console.error("模型加载失败（第 "+attemptNo+" 次尝试）",
     task.label,task.url,err);
   if(attemptNo<=MODEL_LOAD_RETRIES){
     /* 重试占同一并发槽：实际在途请求数仍受限流约束
        （超时旧请求可能短暂并行，浏览器同域连接上限兜底） */
     setTimeout(function(){
-      if(modelLoadState[task.id]==="done"||attemptNo!==task.attempt)return;
+      if(!isCurrentModelAttempt(task,attemptSeq)
+         ||attemptNo!==task.attempt)return;
       attemptModelLoad(task);
     },700*attemptNo);
     updateModelLoadUI();
@@ -5906,6 +5956,7 @@ function disposeFullTemplate(key){
   if(!tpl)return;
   delete templates3D[key];
   delete modelLoadState["hull:"+key];
+  delete modelLoadCurrent["hull:"+key]; /* 淘汰后旧回调不得复活模板 */
   delete fullTemplateUse[key];
   var geos={},mats={},texs={};
   function collectMat(m){
@@ -5969,6 +6020,7 @@ function ensureFullPreview(hull){
   modelLoadQueue=modelLoadQueue.filter(function(t){
     if(t.kind==="hull"&&isFullTemplateKey(t.key)&&t.key!==key){
       delete modelLoadState[t.id]; /* 作废排队高模，再点开重新入队 */
+      if(modelLoadCurrent[t.id]===t)delete modelLoadCurrent[t.id];
       return false;
     }
     return true;
@@ -7331,7 +7383,9 @@ function lodBeginFrame(){
    向后 1.2*baseLen（焰尖闪烁上限约 1.11、粒子尾迹约 1.13，均含
    在内）+粒子半径，横向按焰径+辉光半径。球心=Box3 中心（偏舰尾，
    不是单位原点），半径=半对角线*1.06+0.12 余量。整球出视锥才算
-   整舰出屏，舰首/焰尖任一部分在屏内都不剔。
+   整舰出屏，舰首/焰尖任一部分在屏内都不剔。无人机是独立
+   battleGroup 子件、不在整舰 group 内（轨道半径可超出舰体
+   球），lodUpdateUnit 在视锥判定前按轨道并入扩球。
    小件清单：装甲肋(buildArmor3D 已标 lodSmall)、导引光(共享 glow 材质)、
    装配空间(舰长=10)最大边<0.16 或细杆件(次边<0.08 且长<0.5)；
    其中最大边<0.08 为极小件(lodTiny)，中距即隐藏。舰体本体永不隐藏。 */
@@ -7423,7 +7477,9 @@ function lodApplyTier(u,tier){
    护盾/尾焰最远端）整球出视锥才返回 false，调用方跳过尾焰/护盾/
    标签更新。球心=Box3 中心随舰体旋转/缩放变到世界系，不是单位
    原点——中心出屏而舰首/焰尖在屏内时不剔。无实测球时兜底
-   原点+1.0*舰长（宁可多画不可误剔）。 */
+   原点+1.0*舰长（宁可多画不可误剔）。无人机轨道判定前并入：
+   轨道中心到球心距离+轨道半径+14（机体/辉光/上下浮动余量）
+   与整舰球半径取 max，母舰出屏而无人机在屏内时不剔。 */
 function lodUpdateUnit(u,wx,wy,wz,box){
   var shipL=shipLen3D(u.hull);
   if(_lodFrustum){
@@ -7434,6 +7490,15 @@ function lodUpdateUnit(u,wx,wy,wz,box){
       _lodSphere.radius=ud0.lodRadius*sc;
     }else{
       _lodSphere.center.set(wx,wy,wz);_lodSphere.radius=shipL;
+    }
+    /* 无人机轨道并入包围球（判定前扩球）：轨道中心
+       (wx,wy+droneH,wz)，半径 droneRad+14 余量 */
+    if(u.alive&&u.drones3&&u.drones3.length){
+      var ddx=wx-_lodSphere.center.x,
+          ddy=(wy+(u.droneH||16))-_lodSphere.center.y,
+          ddz=wz-_lodSphere.center.z;
+      _lodSphere.radius=Math.max(_lodSphere.radius,
+        Math.hypot(ddx,ddy,ddz)+(u.droneRad||60)+14);
     }
     if(!_lodFrustum.intersectsSphere(_lodSphere))return false;
   }
@@ -7486,8 +7551,9 @@ function buildShip3DInner(hull,modules,enemy,context){
           o.material=o.material.clone();
           o.material.side=THREE.DoubleSide;
           /* 大舰(>=750m)lite 降面大三角：平直着色读作装甲板面，
-             不让平滑法线在巨三角上糊成不规则明暗斑 */
-          if(def.len>=750&&"flatShading" in o.material)
+             不让平滑法线在巨三角上糊成不规则明暗斑；高模
+             (useLod0)保留原平滑法线，不平直着色 */
+          if(!useLod0&&def.len>=750&&"flatShading" in o.material)
             o.material.flatShading=true;
           if("metalness" in o.material)o.material.metalness=0.12;
           if("roughness" in o.material)o.material.roughness=0.62;
