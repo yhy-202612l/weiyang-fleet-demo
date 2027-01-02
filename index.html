@@ -6,14 +6,13 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>未央舰队 Demo</title>
-<meta name="weiyang-build" content="20270102-131215-62a23f1e"><!-- weiyang-build:20270102-131215-62a23f1e -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 @font-face{
   font-family:"WeiyangDisplay";
-  src:url("assets/models/asset0.woff2") format("woff2");
+  src:url("assets/fonts/weiyang-display.woff2") format("woff2");
   font-weight:400;font-style:normal;font-display:swap;
 }
 :root{
@@ -1039,6 +1038,7 @@ details.help b{color:var(--ui-cyan-hi)}
 /* 关闭血条：只隐藏 3D 标签的血条/护盾条，舰名与选中/锁定描边保留 */
 #battlePanel.hide-hpbar .unit-label .u-bar,
 #battlePanel.hide-hpbar .unit-label .u-shield{display:none}
+#battlePanel.hide-shipname .unit-label .u-name{display:none} /* DMG_FLOAT_V2 */
 @media (max-width:680px){.ship-ctl{left:6px;right:6px;bottom:6px;max-width:none;padding:8px 10px}
   .ship-ctl .sc-hint{display:none}}
 
@@ -1527,7 +1527,7 @@ body.battle-immersive-on{overflow:hidden}
         <span class="view-btns" role="group" aria-label="战斗视角"><button data-bview="persp" class="on">透视</button><button data-bview="top">俯视</button><button data-bview="side">侧视</button></span>
         <label><input type="checkbox" id="showRange" checked> 显示射程</label>
         <label><input type="checkbox" id="showHpBar" checked> 显示血条</label>
-        <label><input type="checkbox" id="showDmgFloat" checked> 显示伤害跳字</label>
+        <label><input type="checkbox" id="showDmgFloat" checked> 显示跳字·闪避·舰名</label>
         <button class="ctl-btn" id="pauseBtn"><svg class="icon" aria-hidden="true"><use href="#icon-pause"/></svg>暂停</button>
         <button class="ctl-btn" id="speedBtn"><img class="icon icon-png" src="assets/ui/img_arrows_go.png" alt="" aria-hidden="true">速度 ×1</button>
         <button class="ctl-btn fs-entry" id="battleFsBtn" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-expand"/></svg><span id="battleFsLabel">一键全屏</span></button>
@@ -1612,7 +1612,7 @@ body.battle-immersive-on{overflow:hidden}
   </section>
 </div>
 <div id="toast" role="status"></div>
-<script src="assets/models/asset16.js?v=20270102-131215-62a23f1e"></script>
+<script src="assets/three.min.js"></script>
 <script>
 "use strict";
 /* ================= 测试模式 =================
@@ -4104,8 +4104,8 @@ function dealDamage(target,dmg,source,kind,altCtl){
   var missP=0.05+(target.row===2?0.05:(target.row===0?-0.05:0))
     +((source&&source.row===2&&kind==="shell")?0.05:0);
   if(Math.random()<Math.max(0,Math.min(0.2,missP))){
-    b.floaters.push({x:target.x+(Math.random()-0.5)*50,y:target.y-52,text:"闪避",
-      life:0.8,color:"#a9bfce"});
+    if(dmgFloatVisible())b.floaters.push({kind:"dodge",x:target.x+(Math.random()-0.5)*50,y:target.y-52,text:"闪避",
+      life:0.8,color:"#a9bfce"}); /* DMG_FLOAT_V2 闪避同开关 */
     return;
   }
   /* 高度轴火控：开火瞬间快照（fireProjectile 传入），无快照时按当前高度现算 */
@@ -4729,22 +4729,25 @@ function hpBarVisible(){return showHpBarState}
 
 /* ================= 显示伤害跳字开关 DMG_FLOAT_V1 =================
    默认开；偏好存 localStorage（weiyang_show_dmgfloat），加载时恢复，
-   不可用时静默降级默认开。只门控伤害数字（含暴击）飘字；
-   闪避/维修/高度火控提示保留。关时清掉场上残留伤害跳字。 */
+   不可用时静默降级默认开。DMG_FLOAT_V2：同一开关门控伤害数字
+   （含暴击）、闪避显示与舰船名称显示（3D .u-name + 2D 舰名）；
+   维修/高度火控提示保留。关时清掉场上残留跳字与闪避。 */
 var showDmgFloatState=true;
 function dmgFloatVisible(){return showDmgFloatState}
 (function initDmgFloatToggle(){
-  var cb=$("showDmgFloat");if(!cb)return;
+  var cb=$("showDmgFloat"),panel=$("battlePanel");if(!cb)return;
   var saved=null;
   try{saved=window.localStorage.getItem("weiyang_show_dmgfloat")}catch(e){saved=null}
   showDmgFloatState=saved===null?true:saved!=="0";
   cb.checked=showDmgFloatState;
+  if(panel)panel.classList.toggle("hide-shipname",!showDmgFloatState);
   cb.addEventListener("change",function(){
     showDmgFloatState=!!cb.checked;
+    if(panel)panel.classList.toggle("hide-shipname",!showDmgFloatState);
     try{window.localStorage.setItem("weiyang_show_dmgfloat",showDmgFloatState?"1":"0")}catch(e){}
     var b=state.battle;
     if(b&&!showDmgFloatState)
-      b.floaters=b.floaters.filter(function(f){return f.kind!=="dmg"});
+      b.floaters=b.floaters.filter(function(f){return f.kind!=="dmg"&&f.kind!=="dodge"&&f.text!=="闪避"});
   });
 })();
 
@@ -6219,9 +6222,11 @@ function drawBattle(now){
         ctx.fillStyle="#25a7c9";ctx.fillRect(bx,by+5,bw*Math.max(0,u.shield/u.maxShield),4);
       }
     }
-    ctx.fillStyle=u.side==="player"?"#dbe7ef":"#f0c9c2";
-    ctx.font="700 19px 'Noto Sans SC',sans-serif";ctx.textAlign="center";
-    ctx.fillText(u.name,u.x,by-8);
+    if(dmgFloatVisible()){ /* DMG_FLOAT_V2 舰名同开关 */
+      ctx.fillStyle=u.side==="player"?"#dbe7ef":"#f0c9c2";
+      ctx.font="700 19px 'Noto Sans SC',sans-serif";ctx.textAlign="center";
+      ctx.fillText(u.name,u.x,by-8);
+    }
   });
   /* 弹道 */
   b.projectiles.forEach(function(p){
@@ -6425,13 +6430,13 @@ var OWN_SHIPS = {corvette:1,corvette2:1,corvette3:1,corvette4:1,frigate:1,frigat
   e_torpedo:1,e_frigate:1,e_destroyer:1,e_cruiser:1,e_battlecruiser:1,e_battleship:1,
   eo_torpedo:1,eo_frigate:1,eo_destroyer:1,eo_cruiser:1,eo_battlecruiser:1,eo_battleship:1};
 var WEAPON_FILES = {
-  gunL:"assets/models/gunL.glb", gunS:"assets/models/gunS.glb",
-  missileM:"assets/models/missileM.glb", missileH:"assets/models/missileH.glb",
-  torpedo:"assets/models/torpedo.glb",
+  gunL:"assets/models/s_gun_l_03.glb", gunS:"assets/models/s_gun_l_06.glb",
+  missileM:"assets/models/s_missile_m_01.glb", missileH:"assets/models/s_missile_h_01.glb",
+  torpedo:"assets/models/s_torpedo_x_01.glb",
   /* 旧帝国 f 系武器：无导弹，激光 + 鱼雷 + 炸弹架 */
-  fGun:"assets/models/fGun.glb", fLon:"assets/models/f_lon_x_01.glb",
+  fGun:"assets/models/f_gun_x_02.glb", fLon:"assets/models/f_lon_x_01.glb",
   fLonTurret:"assets/models/f_turreted_lon_x_02.glb",
-  fTorpedo:"assets/models/fTorpedo.glb", fBomb:"assets/models/fBomb.glb"
+  fTorpedo:"assets/models/f_torpedo_l_02.glb", fBomb:"assets/models/f_bomb_xh_01.glb"
 };
 /* 非武器模块件：仓库货箱（舷侧箱排）、护盾发生器组合件、机库湾模块、
    维修站组合件（REPAIR_STATION_V1：x_04 工程基座 + m_05 双轨轨道，
@@ -6441,15 +6446,15 @@ var WEAPON_FILES = {
    集成龙门只点辉光，不挂维修站组合件；
    护盾发生器五件恢复注册（SHIELDGEN_RESTORE_V1，环+球发光件不恢复）。 */
 var MODULE_FILES = {
-  cargoS:"assets/models/cargoS.glb", cargoM:"assets/models/cargoM.glb",
-  cargoL:"assets/models/cargoL.glb", cargoXL:"assets/models/cargoXL.glb",
+  cargoS:"assets/models/s_system_m_02.glb", cargoM:"assets/models/s_system_x_07.glb",
+  cargoL:"assets/models/s_system_x_10.glb", cargoXL:"assets/models/s_system_xh_02.glb",
   /* 护盾发生器：小舰 c 核心 + x_14 发生器舱；玩家大舰 xh_07 穹顶
      + x_15 鳍阵；敌方大舰 xh_08 六角截锥（形态区分阵营）+ c 辅助节点 */
-  shieldCore:"assets/models/shieldCore.glb",
-  shieldCabin:"assets/models/shieldCabin.glb",
-  shieldFin:"assets/models/shieldFin.glb",
-  shieldDome:"assets/models/shieldDome.glb",
-  shieldDomeF:"assets/models/shieldDomeF.glb",
+  shieldCore:"assets/models/c_energyshield_h_01.glb",
+  shieldCabin:"assets/models/s_system_x_14.glb",
+  shieldFin:"assets/models/s_system_x_15.glb",
+  shieldDome:"assets/models/b_system_xh_07.glb",
+  shieldDomeF:"assets/models/b_system_xh_08.glb",
   /* HANGAR_LAUNCH_V1 机库湾模块：小 x_08 / 中 x_11 / 大 xh_10 */
   hangarS:"assets/models/own_s_hangar_s.glb",
   hangarM:"assets/models/own_s_hangar_m.glb",
@@ -6583,7 +6588,7 @@ var modelDlStats={attempts:0,resumeRequests:0,resume206:0,full200:0,
    "assets/models/<name>.glb" -> "sha256前16hex:字节数"。
    同路径模型换内容 -> 哈希变 -> 缓存键变 -> 只失效该件自动回源，
    其余缓存继续命中；无清单条目时靠 ETag HEAD 复验（见 getModelBytes）。 */
-var MODEL_ASSET_HASHES={"assets/models/shieldDome.glb":"7a0e245dd8f5df38:246416","assets/models/shieldDomeF.glb":"b2c799c44c7d4b53:291872","assets/models/shieldCore.glb":"5c5d154c31346a46:206176","assets/models/fBomb.glb":"2ef18b974d626cea:86480","assets/models/fGun.glb":"bff612dd25c5894b:188236","assets/models/f_lon_x_01.glb":"5ebb0cdf826bcbd0:210204","assets/models/fTorpedo.glb":"98e32d31241aef4d:153804","assets/models/f_turreted_lon_x_02.glb":"d011f6e371e16310:275540","assets/models/own_f_battlecruiser_old1_bare2.glb":"01a7e156c1517318:2728240","assets/models/own_f_battlecruiser_v3_bare2.glb":"26e37b8235236b2d:2230384","assets/models/own_f_battleship_old1_bare2.glb":"4d0bd9bcf573c309:3128748","assets/models/own_f_battleship_v3_bare2.glb":"61703e02c407152d:2532048","assets/models/own_f_cruiser_old1_bare2.glb":"fdce989af83ce96b:1899356","assets/models/own_f_cruiser_v3_bare2.glb":"924d7c54451ecf19:1356624","assets/models/own_f_destroyer_old1_bare2.glb":"6077dcf3db275784:1157064","assets/models/own_f_destroyer_v3_bare2.glb":"16819706f8ec2da0:1232804","assets/models/own_f_frigate_old2_bare2.glb":"1b54494421c77fd3:1919604","assets/models/own_f_frigate_v3_bare2.glb":"958a70dd717cfed2:893220","assets/models/own_f_torpedo_old1_bare2.glb":"48835d22360e6fcb:683208","assets/models/own_f_torpedo_v3_bare2.glb":"32e5fb358d824ad0:451152","assets/models/own_s_battlecruiser2_expand1_bare2.glb":"e5f87dfde4c53ae6:2528188","assets/models/own_s_battlecruiser2_full_bare2.glb":"9a9aac91db8220cb:4164632","assets/models/own_s_battlecruiser_full_bare2.glb":"61dbe36c83c495b0:3829096","assets/models/own_s_battlecruiser_newstyle_bare2.glb":"a5c57494fdc73d53:2236456","assets/models/own_s_carrier2_full_bare2.glb":"404dc5c4c96c32df:6964088","assets/models/own_s_carrier2_newstyle_bare2.glb":"2a29fb7c3cb028a6:2666632","assets/models/own_s_carrier3_expand1_bare2.glb":"0e29cbf9a0140d7c:1741352","assets/models/own_s_carrier3_full_bare2.glb":"f4e94a2b940dc149:3700060","assets/models/own_s_carrier_full_bare2.glb":"4bcafce7d35564f9:3652380","assets/models/own_s_carrier_newstyle_bare2.glb":"8149f80b5e289609:1622020","assets/models/own_s_corvette2_expand1_bare2.glb":"64c24197a2a9ac73:1672328","assets/models/own_s_corvette3_expand1_bare2.glb":"6537a8a0f5a38cb0:2992548","assets/models/own_s_corvette4_expand1_bare2.glb":"e0d3c35861be16a1:650552","assets/models/own_s_corvette_newstyle_bare2.glb":"21bf23d1d5689c4c:2231280","assets/models/own_s_cruiser2_expand1_bare2.glb":"ae7cb9465d3b30c0:2780328","assets/models/own_s_cruiser2_full_bare2.glb":"87ce1fc531f3115c:5245008","assets/models/own_s_cruiser3_expand1_bare2.glb":"f7eb81d1c6521054:2810840","assets/models/own_s_cruiser3_full_bare2.glb":"614e9db1b1a84376:5165796","assets/models/own_s_cruiser4_expand1_bare2.glb":"c2bf7b8a27000e38:2669872","assets/models/own_s_cruiser4_full_bare2.glb":"a63675f252f562b5:5086836","assets/models/own_s_cruiser_full_bare2.glb":"130f91dba4901743:5157424","assets/models/own_s_cruiser_newstyle_bare2.glb":"e4c2d08af0de5d60:2748260","assets/models/own_s_destroyer2_expand1_bare2.glb":"3af7b321b2cfccd2:2049788","assets/models/own_s_destroyer3_expand1_bare2.glb":"4f9a46b959df121b:3826640","assets/models/own_s_destroyer4_expand1_bare2.glb":"f5ae343ec67e75f6:2932072","assets/models/own_s_destroyer_newstyle_bare2.glb":"3e4d40bcaad28b30:3372612","assets/models/own_s_frigate2_expand1_bare2.glb":"9a19fe432bc53649:1848964","assets/models/own_s_frigate3_expand1_bare2.glb":"387f6fd6d2d4119a:2537152","assets/models/own_s_frigate4_expand1_bare2.glb":"4eb90ef5450cdb44:1602008","assets/models/own_s_frigate_newstyle_bare2.glb":"55941eeafd7979e2:3290424","assets/models/own_s_hangar_l.glb":"de4f7de9a93507d0:203820","assets/models/own_s_hangar_m.glb":"f697fad34daa7246:182144","assets/models/own_s_hangar_s.glb":"01fe4b6913db4db8:215356","assets/models/own_s_industrial_bare2.glb":"d3e26233a5e152b4:1535852","assets/models/own_s_industrial_lod0_bare2.glb":"2bce4a722c479fd1:4608844","assets/models/own_s_repair_base.glb":"c6880f1fc13147ed:288752","assets/models/own_s_repair_rail.glb":"124b68b1aa75ceb7:153328","assets/models/gunL.glb":"346b88efd8f4d6a1:206380","assets/models/gunS.glb":"b25d16dc5fd968bb:103348","assets/models/missileH.glb":"681b29889b3abfbf:105928","assets/models/missileM.glb":"97e1117ddd08648a:64260","assets/models/cargoS.glb":"c559ee94cc081f33:83576","assets/models/cargoM.glb":"4ed368c8eaf9a07a:182184","assets/models/cargoL.glb":"dbbb709955dda455:178040","assets/models/shieldCabin.glb":"813f98a38d0c59e8:108928","assets/models/shieldFin.glb":"47b3af249fc72243:194764","assets/models/cargoXL.glb":"1eaeea0303cb361c:183620","assets/models/torpedo.glb":"3c2accbee3064e30:144624"};
+var MODEL_ASSET_HASHES={"assets/models/b_system_xh_07.glb":"7a0e245dd8f5df38:246416","assets/models/b_system_xh_08.glb":"b2c799c44c7d4b53:291872","assets/models/c_energyshield_h_01.glb":"5c5d154c31346a46:206176","assets/models/f_bomb_xh_01.glb":"2ef18b974d626cea:86480","assets/models/f_gun_x_02.glb":"bff612dd25c5894b:188236","assets/models/f_lon_x_01.glb":"5ebb0cdf826bcbd0:210204","assets/models/f_torpedo_l_02.glb":"98e32d31241aef4d:153804","assets/models/f_turreted_lon_x_02.glb":"d011f6e371e16310:275540","assets/models/own_f_battlecruiser_old1_bare2.glb":"01a7e156c1517318:2728240","assets/models/own_f_battlecruiser_v3_bare2.glb":"26e37b8235236b2d:2230384","assets/models/own_f_battleship_old1_bare2.glb":"4d0bd9bcf573c309:3128748","assets/models/own_f_battleship_v3_bare2.glb":"61703e02c407152d:2532048","assets/models/own_f_cruiser_old1_bare2.glb":"fdce989af83ce96b:1899356","assets/models/own_f_cruiser_v3_bare2.glb":"924d7c54451ecf19:1356624","assets/models/own_f_destroyer_old1_bare2.glb":"6077dcf3db275784:1157064","assets/models/own_f_destroyer_v3_bare2.glb":"16819706f8ec2da0:1232804","assets/models/own_f_frigate_old2_bare2.glb":"1b54494421c77fd3:1919604","assets/models/own_f_frigate_v3_bare2.glb":"958a70dd717cfed2:893220","assets/models/own_f_torpedo_old1_bare2.glb":"48835d22360e6fcb:683208","assets/models/own_f_torpedo_v3_bare2.glb":"32e5fb358d824ad0:451152","assets/models/own_s_battlecruiser2_expand1_bare2.glb":"e5f87dfde4c53ae6:2528188","assets/models/own_s_battlecruiser2_full_bare2.glb":"9a9aac91db8220cb:4164632","assets/models/own_s_battlecruiser_full_bare2.glb":"61dbe36c83c495b0:3829096","assets/models/own_s_battlecruiser_newstyle_bare2.glb":"a5c57494fdc73d53:2236456","assets/models/own_s_carrier2_full_bare2.glb":"404dc5c4c96c32df:6964088","assets/models/own_s_carrier2_newstyle_bare2.glb":"2a29fb7c3cb028a6:2666632","assets/models/own_s_carrier3_expand1_bare2.glb":"0e29cbf9a0140d7c:1741352","assets/models/own_s_carrier3_full_bare2.glb":"f4e94a2b940dc149:3700060","assets/models/own_s_carrier_full_bare2.glb":"4bcafce7d35564f9:3652380","assets/models/own_s_carrier_newstyle_bare2.glb":"8149f80b5e289609:1622020","assets/models/own_s_corvette2_expand1_bare2.glb":"64c24197a2a9ac73:1672328","assets/models/own_s_corvette3_expand1_bare2.glb":"6537a8a0f5a38cb0:2992548","assets/models/own_s_corvette4_expand1_bare2.glb":"e0d3c35861be16a1:650552","assets/models/own_s_corvette_newstyle_bare2.glb":"21bf23d1d5689c4c:2231280","assets/models/own_s_cruiser2_expand1_bare2.glb":"ae7cb9465d3b30c0:2780328","assets/models/own_s_cruiser2_full_bare2.glb":"87ce1fc531f3115c:5245008","assets/models/own_s_cruiser3_expand1_bare2.glb":"f7eb81d1c6521054:2810840","assets/models/own_s_cruiser3_full_bare2.glb":"614e9db1b1a84376:5165796","assets/models/own_s_cruiser4_expand1_bare2.glb":"c2bf7b8a27000e38:2669872","assets/models/own_s_cruiser4_full_bare2.glb":"a63675f252f562b5:5086836","assets/models/own_s_cruiser_full_bare2.glb":"130f91dba4901743:5157424","assets/models/own_s_cruiser_newstyle_bare2.glb":"e4c2d08af0de5d60:2748260","assets/models/own_s_destroyer2_expand1_bare2.glb":"3af7b321b2cfccd2:2049788","assets/models/own_s_destroyer3_expand1_bare2.glb":"4f9a46b959df121b:3826640","assets/models/own_s_destroyer4_expand1_bare2.glb":"f5ae343ec67e75f6:2932072","assets/models/own_s_destroyer_newstyle_bare2.glb":"3e4d40bcaad28b30:3372612","assets/models/own_s_frigate2_expand1_bare2.glb":"9a19fe432bc53649:1848964","assets/models/own_s_frigate3_expand1_bare2.glb":"387f6fd6d2d4119a:2537152","assets/models/own_s_frigate4_expand1_bare2.glb":"4eb90ef5450cdb44:1602008","assets/models/own_s_frigate_newstyle_bare2.glb":"55941eeafd7979e2:3290424","assets/models/own_s_hangar_l.glb":"de4f7de9a93507d0:203820","assets/models/own_s_hangar_m.glb":"f697fad34daa7246:182144","assets/models/own_s_hangar_s.glb":"01fe4b6913db4db8:215356","assets/models/own_s_industrial_bare2.glb":"d3e26233a5e152b4:1535852","assets/models/own_s_industrial_lod0_bare2.glb":"2bce4a722c479fd1:4608844","assets/models/own_s_repair_base.glb":"c6880f1fc13147ed:288752","assets/models/own_s_repair_rail.glb":"124b68b1aa75ceb7:153328","assets/models/s_gun_l_03.glb":"346b88efd8f4d6a1:206380","assets/models/s_gun_l_06.glb":"b25d16dc5fd968bb:103348","assets/models/s_missile_h_01.glb":"681b29889b3abfbf:105928","assets/models/s_missile_m_01.glb":"97e1117ddd08648a:64260","assets/models/s_system_m_02.glb":"c559ee94cc081f33:83576","assets/models/s_system_x_07.glb":"4ed368c8eaf9a07a:182184","assets/models/s_system_x_10.glb":"dbbb709955dda455:178040","assets/models/s_system_x_14.glb":"813f98a38d0c59e8:108928","assets/models/s_system_x_15.glb":"47b3af249fc72243:194764","assets/models/s_system_xh_02.glb":"1eaeea0303cb361c:183620","assets/models/s_torpedo_x_01.glb":"3c2accbee3064e30:144624"};
 function modelAssetPath(url){
   var p=String(url||"");
   try{p=new URL(url,location.href).pathname}catch(e){}
