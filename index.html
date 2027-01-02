@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>未央舰队 Demo</title>
-<meta name="weiyang-build" content="20270102-045123-02a1f944"><!-- weiyang-build:20270102-045123-02a1f944 -->
+<meta name="weiyang-build" content="20270102-051314-f3231483"><!-- weiyang-build:20270102-051314-f3231483 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -1307,7 +1307,7 @@ body.battle-immersive-on{overflow:hidden}
   background:radial-gradient(circle at 50% 38%,rgba(87,200,242,.20),rgba(7,13,22,.88) 72%);
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
   font-family:inherit;touch-action:none;-webkit-user-select:none;user-select:none}
-.wbtn.main{width:90px;height:90px;border-color:var(--ui-cyan)}
+.wbtn.main{width:90px;height:90px;border:2.5px solid var(--ui-accent);/* MAIN_WEAPON_V1 主武器黄框 */box-shadow:0 0 0 2px rgba(242,163,60,.45),0 0 20px rgba(242,163,60,.55),0 6px 18px rgba(0,0,0,.5)}
 .wbtn .icon{width:24px;height:24px;color:var(--ui-cyan-hi)}
 .wbtn.main .icon{width:29px;height:29px}
 .wbtn .w-name{font-size:13px;font-weight:900;line-height:1.15}
@@ -1316,6 +1316,7 @@ body.battle-immersive-on{overflow:hidden}
 .wbtn::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;
   background:conic-gradient(rgba(3,7,12,.72) calc(var(--cd,0)*1%),transparent 0)}
 .wbtn.ready{box-shadow:0 0 0 1px rgba(87,200,242,.35),0 6px 18px rgba(0,0,0,.5)}
+.wbtn.main.ready{box-shadow:0 0 0 2px var(--ui-accent),0 0 22px rgba(242,163,60,.65),0 6px 18px rgba(0,0,0,.5)}/* MAIN_WEAPON_V1 ready 态黄光圈（特异性高于 .ready，不被青色盖） */
 .wbtn.firing{border-color:var(--ui-accent);background:radial-gradient(circle at 50% 38%,rgba(245,168,61,.34),rgba(7,13,22,.9) 74%)}
 .wbtn.off{opacity:.42;border-color:var(--ui-line-soft)}
 .wbtn.off .w-cd{color:var(--ui-text-3)}
@@ -1504,7 +1505,7 @@ body.battle-immersive-on{overflow:hidden}
         <button class="ctl-btn" id="retreatBtn"><svg class="icon" aria-hidden="true"><use href="#icon-retreat"/></svg>撤退</button>
       </div>
       <div class="battle-stage">
-        <div id="battle3d" aria-label="3D 舰队指挥画面：点击舰船选中，拖动虚影设定航迹，拖空白处旋转镜头；第三人称操控时 WASD 四向偏转、Q/E 横移、Z/C 滚转、滚轮换挡、鼠标转视角、左键主炮，触控左侧摇杆转向俯仰、右侧武器开火">
+        <div id="battle3d" aria-label="3D 舰队指挥画面：点击舰船选中，拖动虚影设定航迹，拖空白处旋转镜头；第三人称操控时 WASD 四向偏转、Q/E 横移、Z/C 滚转、滚轮换挡、鼠标转视角、左键主武器，触控左侧摇杆转向俯仰、右侧武器开火">
           <div class="battle-hud3d"><span class="ally" id="hudAlly"></span><span class="clock" id="hudClock"></span><span class="foe" id="hudFoe"></span></div>
           <div id="battleLabels"></div>
           <div class="ship-ctl" id="shipCtl" hidden></div>
@@ -1558,7 +1559,7 @@ body.battle-immersive-on{overflow:hidden}
                   <span class="w-name">主炮</span><span class="w-cd">就绪</span></button>
               </div>
             </div>
-            <div class="helm-hint">WASD 偏转 · Q/E 横移 · Z/C 滚转 · 滚轮换挡 · 鼠标视角 · 左键主炮 · Esc 退出全屏</div>
+            <div class="helm-hint">WASD 偏转 · Q/E 横移 · Z/C 滚转 · 滚轮换挡 · 鼠标视角 · 左键主武器 · Esc 退出全屏</div>
           </div>
         </div>
         <div class="result-overlay" id="resultOverlay"><div class="result-card" id="resultCard"></div></div>
@@ -1572,7 +1573,7 @@ body.battle-immersive-on{overflow:hidden}
         <b>1 · 设计：</b>在船厂选舰体、装模块，属性与造价实时计算；槽位与能源是硬约束，引擎和装甲会改变航速。<br>
         <b>2 · 建造编队：</b>保存设计后建造舰船，编入前/中/后三排（每排不限数量，舰队总指挥值上限 420，单舰指挥值：护卫 3–5、驱逐 6–12、巡洋 16–20、战巡 28–35、航母 40–55、战列舰 55，随模块配置在区间内浮动），拖拽调整排位：前排承伤权重 60、中排 30、后排 10，射程决定能打到敌方哪几排。工业舰的货舱能提高战后回收，维修站自动奶队友。<br>
         <b>3 · 作战：</b>测试版 6 个节点全部开放（含终局战列舰 Boss）。全舰耐久与护盾已全面上调（双方等比、维修量同步），交火更持久、齐射轮次更多。战场尺度已放大：场地与射程 ×10（双方舰首间距 9 千米，主炮射程 9.5–15.2 千米，面板以 km 显示）、舰船间距 ×2，舰船不再闲置晃动，极速/加速度/转向全面加强；滚轮或双指可从全场视角拉近单舰。无人机为建模编队，飞往敌舰附近环绕并以激光脉冲攻击（总伤不变），自机库门出库、返航入机库（小舰 20 米机、大舰 50 米机，机库淡蓝导引光/敌方暖琥珀）、出击半径约主炮射程 1.5 倍；维修站只支援半径内友军（5.1 km 起、每级 +0.9 km，选中维修舰可见绿色支援圈），维修无人机沿光束往返。舰船可三维机动变换高度（±3.2 km）：敌舰会自动变换高度层，选中己舰可用面板「爬升/下降/回基准层」调高，舰首俯仰随之变化。高度差有战术代价：与目标高差≤600m无惩罚，超出后主炮有效伤害每100m约−0.6%（高差项封顶−18%），炮线被中间舰（友/敌）挡住且其高度接近炮线时再减伤（遮挡封顶−15%，总修正不低于−25%）；导弹/无人机修正×0.4/×0.2。选中舰面板与第三人称锁定栏实时显示双方高差与当前修正，贴近目标高度层可消除高差惩罚。关卡敌方指挥值逐关递增（6→24→60→150→300→420），终局为满编舰队。战斗中可操控单舰：点击己方舰船选中，拖动其虚影设定移动轨迹点（Shift 拖动追加航迹点），舰船沿轨迹机动、姿态喷口（RCS）随转向与加减速喷气；选中后点敌舰改锁定目标，面板可下达开火/停火/集火齐射。顶部可切换透视/俯视/侧视三视图，拖动空白处旋转镜头、滚轮缩放，护盾先于舰体承伤。<br>
-        <b>4 · 全屏第三人称操控：</b>战斗顶栏「一键全屏」放大战斗画面并尝试锁定横屏（不支持全屏的浏览器自动切换沉浸式铺满）；「第三人称操控」直接接管选中舰（未选中则接管第一艘），相机跟随舰尾上方、拖画面可环绕微调。键鼠：WASD（或方向键）舰船向四方向偏转（W 抬首爬升、S 压首俯冲、A/D 左右转），Q/E 左右横移，Z/C 左右滚转（松开自动回平），滚轮调节出力档位（倒车/停船/低速/巡航/全速，Ctrl+滚轮缩放视角），Shift 油门微调；全屏后默认隐藏鼠标（pointer lock），移动鼠标即转视角，左键主炮开火（可按住连发），Esc 退出全屏（非全屏时 Esc 退出操控），1/2/3 主炮/导弹/无人机、F 自动锁定、Tab 切换锁定。触控：左侧虚拟摇杆左右转向、上下俯仰，换挡按钮定速，右侧武器开火。自动锁定按最近与威胁选目标并保持；操控中武器改为手动开火，RCS 随转向与加减速喷气。<br>
+        <b>4 · 全屏第三人称操控：</b>战斗顶栏「一键全屏」放大战斗画面并尝试锁定横屏（不支持全屏的浏览器自动切换沉浸式铺满）；「第三人称操控」直接接管选中舰（未选中则接管第一艘），相机跟随舰尾上方、拖画面可环绕微调。键鼠：WASD（或方向键）舰船向四方向偏转（W 抬首爬升、S 压首俯冲、A/D 左右转），Q/E 左右横移，Z/C 左右滚转（松开自动回平），滚轮调节出力档位（倒车/停船/低速/巡航/全速，Ctrl+滚轮缩放视角），Shift 油门微调；全屏后默认隐藏鼠标（pointer lock），移动鼠标即转视角，左键主武器开火（可按住连发），Esc 退出全屏（非全屏时 Esc 退出操控），1/2/3 主炮/导弹/无人机、F 自动锁定、Tab 切换锁定。触控：左侧虚拟摇杆左右转向、上下俯仰，换挡按钮定速，右侧武器开火。自动锁定按最近与威胁选目标并保持；操控中武器改为手动开火，RCS 随转向与加减速喷气。<br>
         <b>5 · 测试版：</b>全部舰船与模块解锁，建造、改装、维修免扣费即时完成（造价仍显示）；胜利奖励照常结算。舰船损伤会保留，编队页一键免费全队维修。未央方舰型已扩充：护航/护卫/驱逐/巡洋各 4 型、战巡 2 型、航母 3 型（另工业舰），新增 14 型种子图纸已预置设计库，旧帝国旧式 6 型种子图纸亦已预置，指挥值与同级同区间。<br>
         <b>6 · 横竖屏：</b>手机点顶栏「横屏 / 竖屏」可切换方向（支持的浏览器会全屏锁定，不支持时旋转设备即可）；横屏船厂三栏、战斗宽幅，竖屏单列堆叠，拖虚影等触控两种方向都能用。
       </div>
@@ -1580,7 +1581,7 @@ body.battle-immersive-on{overflow:hidden}
   </section>
 </div>
 <div id="toast" role="status"></div>
-<script src="assets/models/asset16.js?v=20270102-045123-02a1f944"></script>
+<script src="assets/models/asset16.js?v=20270102-051314-f3231483"></script>
 <script>
 "use strict";
 /* ================= 测试模式 =================
@@ -3732,7 +3733,7 @@ function startBattle(nodeIdx){
   battleLog("双方按前/中/后排站位对峙：承伤权重 60/30/10，射程决定可达敌排，无人机不受排位限制。我方 "+ships.length+" 艘 · 指挥值 "+fleetCommand()+" / "+FLEET_COMMAND_CAP+"。战场约 "+((ext.maxX-ext.minX)/100).toFixed(1)+" × "+((ext.maxZ-ext.minZ)/100).toFixed(1)+" 千米（场地与射程 ×10、舰船间距 ×2），双方舰首间距 9 千米，排距按舰体尺寸动态求解防穿模（我方纵深约 "+(pLayout.depth/100).toFixed(1)+" 千米、敌方约 "+(eLayout.depth/100).toFixed(1)+" 千米）。滚轮/双指缩放可拉近单舰。");
   battleLog("<b>单舰操控：</b>点击己方舰船选中，拖动虚影设定移动轨迹（Shift 拖动追加航迹点）；选中后点敌舰改锁定目标；面板可开火/停火/集火。顶部切换透视/俯视/侧视，拖动空白处旋转镜头。全舰耐久与护盾已全面上调，交火更持久。","warn");
   battleLog("<b>高度轴火控：</b>与目标高差 ≤600 米无惩罚，超出后主炮有效伤害每 100 米约 -0.6%（高差项封顶 -18%）；中间舰（友/敌）挡住炮线且高度接近炮线时再减伤（遮挡封顶 -15%，总修正不低于 -25%），导弹/无人机受影响较小。选中己舰或锁定目标即可在面板看双方高差与当前修正，贴近目标高度层可消除高差惩罚。","warn");
-  battleLog("<b>全屏第三人称：</b>顶栏「一键全屏」放大战斗并尝试横屏；「第三人称操控」接管单舰——WASD 四向偏转、Q/E 横移、Z/C 滚转、滚轮换挡，全屏后鼠标隐藏移动转视角、左键主炮，Esc 退出全屏；触控摇杆/武器组照常。","warn");
+  battleLog("<b>全屏第三人称：</b>顶栏「一键全屏」放大战斗并尝试横屏；「第三人称操控」接管单舰——WASD 四向偏转、Q/E 横移、Z/C 滚转、滚轮换挡，全屏后鼠标隐藏移动转视角、左键主武器，Esc 退出全屏；触控摇杆/武器组照常。","warn");
   ships.forEach(function(ship){
     var row=ship.row,tier=rangeTier(ship.modules,ship.stats);
     if(!reachableRows(row,tier,[0,1,2]).length)
@@ -4667,7 +4668,7 @@ function hpBarVisible(){return showHpBarState}
    键鼠（HELM_CTL_V2）：WASD/方向键四向偏转（W 抬首 S 压首 A/D
    左右转），Q/E 左右横移，Z/C 左右滚转（松开自动回平），滚轮调
    出力档位（Ctrl+滚轮缩放视角），全屏后默认 pointer lock 隐藏
-   鼠标、移动鼠标转视角、左键主炮开火（可按住），Esc 退出全屏
+   鼠标、移动鼠标转视角、左键主武器开火（可按住），Esc 退出全屏
    （非全屏时 Esc 退出操控）；1/2/3 武器、F 自动锁定、Tab 切锁。
    触控摇杆/武器组不变；RCS 随转向与加减速喷气；退出操控回舰队
    视角，舰船以当前位置为新站位。 */
@@ -4688,6 +4689,21 @@ function weaponEquipped(u,kind){
   if(kind==="gun")return u.stats.atk>0;
   if(kind==="missile")return u.stats.matk>0;
   return u.stats.drones>0;
+}
+function mainWeaponKind(u){
+  /* MAIN_WEAPON_V1 主武器 = 持续总伤害 DPS 最高者（仅已装配）：
+     主炮 atk/1.1、导弹 matk/2.8、无人机 drones*4.6；
+     超出浮点误差才替换，平局优先 gun>missile>drone；无武器返回 null
+     （如 atk110/1.1 与 matk280/2.8 数学同为 100，浮点差 1e-14 不算胜） */
+  if(!u||!u.stats)return null;
+  var best=null,bestDps=0;
+  function beats(dps){return dps>bestDps+Math.max(1e-9,bestDps*1e-9)}
+  if(weaponEquipped(u,"gun")){best="gun";bestDps=u.stats.atk/1.1}
+  if(weaponEquipped(u,"missile")&&beats(u.stats.matk/2.8)){
+    best="missile";bestDps=u.stats.matk/2.8}
+  if(weaponEquipped(u,"drone")&&beats(u.stats.drones*4.6)){
+    best="drone";bestDps=u.stats.drones*4.6}
+  return best;
 }
 function gunCanReach(u,target){
   var rows=aliveRows(target.side);
@@ -4800,7 +4816,7 @@ function setHelmGear(idx,quiet){
   updateHelmHud(1,true);
 }
 /* ---- pointer lock 鼠标视角（HELM_CTL_V2）----
-   全屏操控时默认锁定并隐藏鼠标，移动转视角、左键主炮；锁定失败
+   全屏操控时默认锁定并隐藏鼠标，移动转视角、左键主武器；锁定失败
    （内嵌框架/权限/冷却）静默降级为拖画面环绕，点画面可重试。
    Esc 在锁定态由浏览器先解除锁定：pointerlockchange 里顺势退出
    全屏，实现「Esc 退出全屏」（操控保留，点画面可重新锁定）。 */
@@ -4855,6 +4871,9 @@ function enterHelm(unit,opts){
        kbHold 记录键盘按住，两路互不抢夺（见 syncWeaponHold） */
     weaponIds:{gun:{},missile:{},drone:{}},
     kbHold:{gun:false,missile:false,drone:false},
+    /* MAIN_WEAPON_V1 左键/空格按下时捕获的主武器 kind（null=未按住）：
+       松开按捕获值清除，主武器中途变化/换船不粘键，也不误停 1/2/3 */
+    mainMouseKind:null,mainSpaceKind:null,
     camYawOff:0,camPitchOff:0,camDistMul:prev?prev.camDistMul:1,
     camPos:null,camLook:null,orbit:null,lastOrbitAt:0,
     lockT:0,fireMsg:"",fireMsgAt:-9,hudT:0};
@@ -4882,7 +4901,7 @@ function enterHelm(unit,opts){
     requestHelmPointerLock();
     toast(mode==="immersive"
       ?"浏览器未开放真全屏，已切换<b>沉浸式全屏</b>操控 <b>"+esc(unit.name)+"</b>（横屏效果最佳）"
-      :"第三人称操控 <b>"+esc(unit.name)+"</b>：WASD 偏转 · 鼠标转视角 · 左键主炮 · 滚轮换挡");
+      :"第三人称操控 <b>"+esc(unit.name)+"</b>：WASD 偏转 · 鼠标转视角 · 左键主武器 · 滚轮换挡");
   });
 }
 function reframeBattleToUnits(){
@@ -4929,6 +4948,7 @@ function exitHelm(reason){
     if(u&&u.alive&&reason!=="finish"){u.anchorX=u.x;u.homeY=u.y;u.waypoints=[];u.altGoal=u.alt}
     b.helm.active=false;b.helm.hold={gun:false,missile:false,drone:false};
     b.helm.kbHold={gun:false,missile:false,drone:false};
+    b.helm.mainMouseKind=null;b.helm.mainSpaceKind=null; /* MAIN_WEAPON_V1 exit 清除 */
     b.helm.weaponIds={gun:{},missile:{},drone:{}};
     b.helm.keys={};b.helm.joy={x:0,y:0};b.helm.joyId=null;
     b.helm.joyBase={x:0,y:0};b.helm.orbit=null;
@@ -5110,8 +5130,15 @@ function updateHelmHud(dt,force){
   var autoBtn=$("helmAutoLock");
   autoBtn.classList.toggle("on",h.autoLock);
   $("helmAutoLockState").textContent=h.autoLock?"开":"关";
+  /* MAIN_WEAPON_V1 主武器迁 .main 黄框大钮，flex order=10 钉最右下角；
+     其余按钮按 DOM 序（drone→missile→gun 剔除主武器）保持相对顺序 */
+  var mainKind=mainWeaponKind(u),weaponOrder=0;
   document.querySelectorAll(".helm-weapons [data-weapon]").forEach(function(btn){
     var kind=btn.dataset.weapon,def=WEAPON_DEFS[kind];
+    var isMain=kind===mainKind;
+    btn.classList.toggle("main",isMain);
+    btn.style.order=isMain?"10":String(weaponOrder);
+    weaponOrder++;
     var equipped=weaponEquipped(u,kind);
     var cd=Math.max(0,u[def.cdKey]);
     btn.classList.toggle("off",!equipped);
@@ -5235,8 +5262,27 @@ async function toggleBattleFullscreen(){
   function syncWeaponHold(kind){
     if(!helmActive())return;
     var h=state.battle.helm;
-    h.hold[kind]=!!(h.kbHold[kind]||
-      Object.keys(h.weaponIds[kind]).length);
+    h.hold[kind]=!!(h.kbHold[kind]||h.mainMouseKind===kind||
+      h.mainSpaceKind===kind||Object.keys(h.weaponIds[kind]).length);
+  }
+  /* MAIN_WEAPON_V1 左键/空格跟随主武器：按下捕获 kind，连发走 hold 循环；
+     重复 keydown/mousedown（通道已有捕获）忽略，不换捕获、不重复开火提示 */
+  function pressMainWeapon(channel,isRepeat){
+    var h=state.battle.helm;
+    if(h[channel])return false;
+    var kind=mainWeaponKind(h.unit);
+    if(!kind){
+      if(!isRepeat)toast("<b>"+esc(h.unit.name)+"</b> 未装配任何武器，回船厂加装模块");
+      return false;
+    }
+    h[channel]=kind;syncWeaponHold(kind);helmFire(kind,false);
+    return true;
+  }
+  function releaseMainWeapon(channel){
+    if(!helmActive())return;
+    var h=state.battle.helm,kind=h[channel];
+    if(!kind)return;
+    h[channel]=null;syncWeaponHold(kind);
   }
   document.querySelectorAll(".helm-weapons [data-weapon]").forEach(function(btn){
     var kind=btn.dataset.weapon;
@@ -5405,7 +5451,7 @@ async function toggleBattleFullscreen(){
       if(!h.kbHold[kind]){h.kbHold[kind]=true;syncWeaponHold(kind);helmFire(kind,false)}
     }else if(key===" "){
       ev.preventDefault();
-      if(!h.kbHold.gun){h.kbHold.gun=true;syncWeaponHold("gun");helmFire("gun",false)}
+      pressMainWeapon("mainSpaceKind",ev.repeat); /* MAIN_WEAPON_V1 空格=主武器 */
     }else if(key==="f"&&!ev.repeat){$("helmAutoLock").click()}
     else if(key==="tab"&&!ev.repeat){ev.preventDefault();cycleHelmLock()}
     else if(key==="p"&&!ev.repeat){$("pauseBtn").click()}
@@ -5419,16 +5465,17 @@ async function toggleBattleFullscreen(){
     else if(key==="1"){h.kbHold.gun=false;syncWeaponHold("gun")}
     else if(key==="2"){h.kbHold.missile=false;syncWeaponHold("missile")}
     else if(key==="3"){h.kbHold.drone=false;syncWeaponHold("drone")}
-    else if(key===" "){h.kbHold.gun=false;syncWeaponHold("gun")}
+    else if(key===" "){releaseMainWeapon("mainSpaceKind")} /* MAIN_WEAPON_V1 按捕获 kind 清除 */
   });
   /* 切窗/失焦清键防粘键（keyup 丢失时舰船不再持续偏转/连发） */
   window.addEventListener("blur",function(){
     if(!helmActive())return;
     var h=state.battle.helm;
     h.keys={};h.kbHold={gun:false,missile:false,drone:false};
+    h.mainMouseKind=null;h.mainSpaceKind=null; /* MAIN_WEAPON_V1 blur 清除 */
     ["gun","missile","drone"].forEach(syncWeaponHold);
   });
-  /* ---- 鼠标视角 + 左键主炮（pointer lock） ---- */
+  /* ---- 鼠标视角 + 左键主武器（pointer lock） ---- */
   document.addEventListener("mousemove",function(ev){
     if(!helmActive()||!helmPointerLocked())return;
     var h=state.battle.helm;
@@ -5441,22 +5488,19 @@ async function toggleBattleFullscreen(){
   document.addEventListener("mousedown",function(ev){
     if(!helmActive()||ev.button!==0)return;
     if(helmPointerLocked()){
-      /* 锁定态左键 = 主武器开火（可按住连发），不进点选逻辑 */
-      var h=state.battle.helm;
-      if(!h.kbHold.gun){h.kbHold.gun=true;syncWeaponHold("gun");
-        helmFire("gun",false);updateHelmHud(1,true)}
+      /* MAIN_WEAPON_V1 锁定态左键 = 主武器开火（按下捕获 kind，可按住连发），
+         不进点选逻辑 */
+      if(pressMainWeapon("mainMouseKind",false))updateHelmHud(1,true);
       ev.preventDefault();
     }
   });
   document.addEventListener("mouseup",function(ev){
     if(ev.button!==0||!helmActive())return;
-    var h=state.battle.helm;
-    if(h.kbHold.gun&&helmPointerLocked()){
-      h.kbHold.gun=false;syncWeaponHold("gun");
-    }
+    releaseMainWeapon("mainMouseKind"); /* MAIN_WEAPON_V1 mouseup 按捕获清除（不要求仍锁定） */
   });
   function onPointerLockChange(){
     if(helmPointerLocked()){helmLockWanted=false;helmLockSuppress=false;return}
+    releaseMainWeapon("mainMouseKind"); /* MAIN_WEAPON_V1 丢锁清除左键捕获 */
     /* 锁定解除：程序化（退出操控/全屏）不处理；其余多为 Esc，
        按规格顺势退出全屏，操控保留、点画面重新锁定 */
     if(helmLockSuppress){helmLockSuppress=false;return}
@@ -5464,10 +5508,8 @@ async function toggleBattleFullscreen(){
       exitBattleFullscreen().then(function(){
         toast("已退出全屏，仍在<b>第三人称操控</b>（点画面重新全屏锁定鼠标）")});
     }
-    if(helmActive()){
-      var h=state.battle.helm;
-      if(h.kbHold.gun){h.kbHold.gun=false;syncWeaponHold("gun")}
-    }
+    /* MAIN_WEAPON_V1 左键捕获已在上方丢锁时清除，此处不再清 kbHold：
+       1/2/3 与空格的按住状态不因丢锁被误停 */
   }
   document.addEventListener("pointerlockchange",onPointerLockChange);
   document.addEventListener("webkitpointerlockchange",onPointerLockChange);
