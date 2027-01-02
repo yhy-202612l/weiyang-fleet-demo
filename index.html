@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>未央舰队 Demo</title>
-<meta name="weiyang-build" content="20270102-110822-9c99c28a"><!-- weiyang-build:20270102-110822-9c99c28a -->
+<meta name="weiyang-build" content="20270102-110842-edbe7f45"><!-- weiyang-build:20270102-110842-edbe7f45 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -1611,7 +1611,7 @@ body.battle-immersive-on{overflow:hidden}
   </section>
 </div>
 <div id="toast" role="status"></div>
-<script src="assets/models/asset16.js?v=20270102-110822-9c99c28a"></script>
+<script src="assets/models/asset16.js?v=20270102-110842-edbe7f45"></script>
 <script>
 "use strict";
 /* ================= 测试模式 =================
@@ -6551,6 +6551,9 @@ function modelTaskPriority(kind,key){
   var ed=(typeof state!=="undefined"&&state)?state.editor:null;
   if(ed&&kind==="hull"&&(key===ed.hull
      ||key===fullTemplateKey(ed.hull)))return 0;
+  /* SHIELD_PLACEHOLDER_V1 护盾发生器五件优先预加载：与预览舰体同为
+     最高优先，避免长时间停在加载占位（旧序排在武器/货舱之后） */
+  if(kind==="module"&&/^shield/.test(key))return 0;
   if(kind!=="hull")return 1; /* 武器/模块件小，先补齐当前预览舰挂件 */
   return ENEMY_HULLS[key]?3:2;
 }
@@ -6826,6 +6829,18 @@ function schedulePreviewRefresh(){
     if(typeof updatePreviewShip==="function")updatePreviewShip();
   },80);
 }
+/* SHIELD_PLACEHOLDER_V1 护盾件到达/最终失败后自动替换占位：
+   预览无条件刷新（不依赖当前舰体模板是否已到），战斗场景合并
+   重建（120ms 内多件到达只重建一次），不再等全部模型就绪。 */
+var shieldArrivalTimer=null;
+function scheduleShieldArrivalRefresh(){
+  schedulePreviewRefresh();
+  if(shieldArrivalTimer)return;
+  shieldArrivalTimer=setTimeout(function(){
+    shieldArrivalTimer=null;
+    rebuildBattleAfterModels();
+  },120);
+}
 function rebuildBattleAfterModels(){
   if(typeof state!=="undefined"&&state.battle&&state.battle.units
      &&!state.battle.finished&&typeof buildBattle3D==="function")
@@ -6860,7 +6875,9 @@ function succeedModel(task,attemptSeq){
   } /* 淘汰异常不得阻断就绪/刷新/队列推进 */
   var wasReady=modelsReady;
   updateModelsReady();
-  if(modelRelevantToPreview(task))schedulePreviewRefresh();
+  if(task.kind==="module"&&/^shield/.test(task.key))
+    scheduleShieldArrivalRefresh(); /* SHIELD_PLACEHOLDER_V1 占位自动换真模型 */
+  else if(modelRelevantToPreview(task))schedulePreviewRefresh();
   /* 就绪后手动重试成功：战斗里残缺的舰体重建补齐（LOD0 不进战斗） */
   if(wasReady&&task.initial)rebuildBattleAfterModels();
   updateModelLoadUI();
@@ -6887,7 +6904,9 @@ function failModelAttempt(task,attemptNo,err,attemptSeq){
   if(task.initial)modelLoadInitialPending--;
   releaseModelSlot(task);
   updateModelsReady();
-  if(modelRelevantToPreview(task))schedulePreviewRefresh();
+  if(task.kind==="module"&&/^shield/.test(task.key))
+    scheduleShieldArrivalRefresh(); /* SHIELD_PLACEHOLDER_V1 占位转失败态 */
+  else if(modelRelevantToPreview(task))schedulePreviewRefresh();
   updateModelLoadUI();
   pumpModelQueue();
 }
@@ -7062,9 +7081,15 @@ function loadModels3D(){
   Object.keys(WEAPON_FILES).forEach(function(key){
     enqueueModel("weapon",key,WEAPON_FILES[key],true,true);
   });
-  Object.keys(MODULE_FILES).forEach(function(key){
-    enqueueModel("module",key,MODULE_FILES[key],true,true);
-  });
+  /* SHIELD_PLACEHOLDER_V1 护盾五件先入队预加载，其余模块随后 */
+  Object.keys(MODULE_FILES).filter(function(k){return /^shield/.test(k)})
+    .forEach(function(key){
+      enqueueModel("module",key,MODULE_FILES[key],true,true);
+    });
+  Object.keys(MODULE_FILES).filter(function(k){return !/^shield/.test(k)})
+    .forEach(function(key){
+      enqueueModel("module",key,MODULE_FILES[key],true,true);
+    });
   prioritizePreviewModels();
   var ed=(typeof state!=="undefined"&&state)?state.editor:null;
   if(ed)ensureFullPreview(ed.hull); /* 默认驱逐舰无高模，初始零高模请求 */
@@ -8673,10 +8698,7 @@ function setShieldVisual(group,t,frac,flash,mode,rebuilding,camFade){
     }
   }
 }
-function shieldGlowMaterial(enemy){
-  return new THREE.MeshStandardMaterial({color:0x1c2936,roughness:0.4,metalness:0.3,
-    emissive:enemy?0xff5a26:0x35c8f2,emissiveIntensity:0.35});
-}
+/* SHIELD_PLACEHOLDER_V1 纯蓝几何发光件材质已随鳍尖球一并删除 */
 
 
 
@@ -9412,6 +9434,41 @@ function buildShip3DInner(hull,modules,enemy,context){
      Ruiz 纠正单独删除，不再生成；发生器本体五件全保留，辉光只剩
      模型 emissive 与鳍尖微光点，驱动见 setShieldVisual（克制）。 */
   var shieldGlowMats=[],shieldGenPos=null;
+  /* SHIELD_PLACEHOLDER_V1 加载占位可辨识：半透明青色（敌方橙色）
+     线框盒+顶面交叉+菱形标记，一眼看出是「模型加载中」而非舰体
+     部件；最终失败转红色线框。真模型到达后由
+     scheduleShieldArrivalRefresh 重建整舰自动替换。 */
+  function shieldPlaceholder(key,len,wid,hei,x,y,z){
+    var failed=modelLoadState["module:"+key]==="failed";
+    var col=failed?0xff5544:(enemy?0xffa050:0x59c8e8);
+    var g=new THREE.Group();
+    g.position.set(x,y,z);
+    g.userData.shieldPlaceholder=key;
+    g.userData.shieldPlaceholderState=failed?"failed":"loading";
+    var fill=new THREE.Mesh(GEO3D.box,new THREE.MeshBasicMaterial({
+      color:col,transparent:true,opacity:0.13,depthWrite:false}));
+    fill.scale.set(len,hei,wid);fill.position.y=hei/2;fill.renderOrder=8;
+    g.add(fill);
+    var edgeGeo=new THREE.EdgesGeometry(GEO3D.box);
+    var edges=new THREE.LineSegments(edgeGeo,
+      new THREE.LineBasicMaterial({color:col,transparent:true,opacity:0.95}));
+    edges.scale.set(len,hei,wid);edges.position.y=hei/2;edges.renderOrder=9;
+    g.add(edges);
+    var diagGeo=new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-len/2,hei,-wid/2),new THREE.Vector3(len/2,hei,wid/2),
+      new THREE.Vector3(-len/2,hei,wid/2),new THREE.Vector3(len/2,hei,-wid/2)]);
+    var diag=new THREE.LineSegments(diagGeo,
+      new THREE.LineBasicMaterial({color:col,transparent:true,opacity:0.8}));
+    diag.renderOrder=9;g.add(diag);
+    var mark=new THREE.Mesh(new THREE.OctahedronGeometry(
+      Math.max(0.05,Math.min(len,wid)*0.16)),
+      new THREE.MeshBasicMaterial({color:col,wireframe:true,
+        transparent:true,opacity:0.95}));
+    mark.position.y=hei+Math.max(0.08,hei*0.22);mark.renderOrder=9;
+    g.add(mark);
+    attach.add(g);
+    return g;
+  }
   function mountShieldPiece(key,len,wid,hei,x,z,color,yBase){
     var placed=placeDeck(x,z,len,wid,0);
     if(yBase===undefined&&placed.d.frac<0.44)return null;
@@ -9424,7 +9481,7 @@ function buildShip3DInner(hull,modules,enemy,context){
       if(o.isMesh&&o.material&&o.material.emissiveMap)
         shieldGlowMats.push({m:o.material,k:0.55});
     });
-    if(!g)box3(pal.hull,len,hei,wid,placed.x,baseY+hei/2,placed.z,attach);
+    if(!g)shieldPlaceholder(key,len,wid,hei,placed.x,baseY,placed.z);
     if(!shieldGenPos)shieldGenPos={x:placed.x,y:baseY+hei,z:placed.z};
     return {x:placed.x,y:baseY,z:placed.z};
   }
@@ -9436,16 +9493,8 @@ function buildShip3DInner(hull,modules,enemy,context){
     var opts={mirror:zc<0};
     if(color!==undefined)opts.color=color;
     var fg=mountModule3D("shieldFin",finLen,finW,finH,x,fy,zc,enemy,attach,0,opts);
-    if(fg){
-      for(var gi=0;gi<4;gi++){
-        var gm=shieldGlowMaterial(enemy);shieldGlowMats.push({m:gm,k:1});
-        var tip=new THREE.Mesh(GEO3D.sphere,gm);
-        tip.scale.setScalar(0.035);
-        tip.position.set(x-finLen*0.32+gi*finLen*0.21,fy+finH*0.94,
-          zc+(zc<0?-1:1)*finW*0.47);
-        attach.add(tip);
-      }
-    }
+    if(!fg)shieldPlaceholder("shieldFin",finLen,finW,finH,x,fy,zc);
+    /* SHIELD_PLACEHOLDER_V1 鳍尖纯蓝色几何发光球已删，只留鳍阵模型本体 */
     return fg;
   }
   if(m.shield>0){
