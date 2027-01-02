@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>未央舰队 Demo</title>
-<meta name="weiyang-build" content="20270102-123120-c17028be"><!-- weiyang-build:20270102-123120-c17028be -->
+<meta name="weiyang-build" content="20270102-124915-be58a774"><!-- weiyang-build:20270102-124915-be58a774 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -1612,7 +1612,7 @@ body.battle-immersive-on{overflow:hidden}
   </section>
 </div>
 <div id="toast" role="status"></div>
-<script src="assets/models/asset16.js?v=20270102-123120-c17028be"></script>
+<script src="assets/models/asset16.js?v=20270102-124915-be58a774"></script>
 <script>
 "use strict";
 /* ================= 测试模式 =================
@@ -6560,7 +6560,11 @@ var DL_TTFB_MS=15000; /* 发出请求 -> 响应头/首字节无进展上限 */
 var DL_STALL_MS=15000; /* 流式读取连续无新块上限 */
 var DL_PARSE_MS=60000;
 var DL_MAX_ATTEMPTS=8,DL_MAX_NOPROGRESS_FAILS=3;
-var DL_PROGRESS_MIN_BYTES=256*1024; /* 本次新收 >= 此值算有进展 */
+var DL_PROGRESS_MIN_BYTES=256*1024; /* 进展阈值上限（大文件） */
+var DL_PROGRESS_FRACTION=0.05,DL_PROGRESS_MIN_FLOOR=8*1024;
+/* DL_GZIP_FIX_V1 小文件进展阈值按总长 5% 缩放（下限 8KB），
+   整件 <256KB 不再被判无进展只给 3 次机会 */
+var DL_GZIP_FIX_V1=true;
 var DL_CHECKPOINT_BYTES=1024*1024,DL_CHECKPOINT_MS=5000;
 var DL_PARTIAL_MAX_BYTES=32*1024*1024,DL_PARTIAL_TTL_MS=7*24*3600*1000;
 var DL_BACKOFF_BASE_MS=1000,DL_BACKOFF_CAP_MS=30000;
@@ -6568,11 +6572,13 @@ var modelDlConcurrency=MODEL_LOAD_CONCURRENCY; /* 当前自适应并发 */
 var modelDlRateEwma=0,modelDlLastAdjustAt=0,modelDlSuccessStreak=0;
 var modelDlWakeTimer=null,modelDlLastUiAt=0;
 var modelDlRangeUnsupported=false; /* 本 origin 已证实忽略 Range */
+var modelDlEncodingNoResume=false; /* DL_GZIP_FIX_V1 本 origin 回 Content-Encoding，Range 偏移与解压字节不同表示 */
 var modelDlActiveTasks={}; /* id -> 在途任务（进度 UI 用） */
 var modelDlStats={attempts:0,resumeRequests:0,resume206:0,full200:0,
   stalls:0,ttfbTimeouts:0,checkpoints:0,partialRestored:0,
   retries:0,finalFails:0,concurrencyDrops:0,
-  cacheRevalidated:0,cacheReplaced:0,cacheAdopted:0};
+  cacheRevalidated:0,cacheReplaced:0,cacheAdopted:0,
+  gzipResponses:0,hashVerified:0,hashMismatch:0,hashMismatchAccepted:0};
 /* 逐文件内容哈希清单（补丁生成时扫描本地资产注入）:
    "assets/models/<name>.glb" -> "sha256前16hex:字节数"。
    同路径模型换内容 -> 哈希变 -> 缓存键变 -> 只失效该件自动回源，
@@ -6662,7 +6668,8 @@ function dlConcatChunks(chunks,total){
 /* 检查点: partial -> IDB（串行、防重入；失败静默，内存份仍在） */
 function dlCheckpointPartial(task,force){
   var p=task.partial;
-  if(!p||!p.received||task._noResume)return;
+  if(!p||!p.received||task._noResume||modelDlEncodingNoResume
+     ||modelDlRangeUnsupported)return; /* DL_GZIP_FIX_V1 续不了就不写检查点 */
   var now=dlNow();
   if(!force&&p.received-(p.checkpointBytes||0)<DL_CHECKPOINT_BYTES
      &&now-(p.checkpointAt||0)<DL_CHECKPOINT_MS)return;
@@ -6749,8 +6756,10 @@ try{
   });
   window.addEventListener("offline",function(){updateModelLoadUI()});
 }catch(e){}
-window.__modelDl={stats:modelDlStats,marker:"DL_RESUME_V1",
+window.__modelDl={stats:modelDlStats,marker:"DL_RESUME_V1+DL_GZIP_FIX_V1",
   concurrency:function(){return modelDlConcurrency},
+  gzipNoResume:function(){return modelDlEncodingNoResume},
+  rangeUnsupported:function(){return modelDlRangeUnsupported},
   retryOne:function(id){return retrySingleModel(id)}};
 var modelLoadQueue=[],modelLoadActive=0,modelLoadSeq=0;
 var modelLoadInitialTotal=0,modelLoadInitialPending=0,modelLoadSucceeded=0;
@@ -7315,9 +7324,14 @@ function modelCachePut(url,buf,etag){
         }
         if(total+size>MODEL_CACHE_MAX_BYTES)return false;
         var exp=modelAssetHash(url);
-        /* 清单哈希只在尺寸吻合时记录；不吻合说明清单与线上不一致，
-           hash 置空走 ETag 复验，避免缓存永不命中 */
-        var recHash=(exp&&exp.size===size)?exp.hash:null;
+        /* DL_GZIP_FIX_V1 清单哈希只在实际字节 SHA-256 复核吻合时
+           记录；同尺寸换内容/清单过期时 hash 置空走 ETag 复验，
+           不把未验字节冒充清单哈希进 24h 零网络信任 */
+        return modelCacheSha16(buf).then(function(sha){
+        /* sha 为空 = 非安全上下文无 subtle（http 部署），降级按
+           尺寸记录清单哈希保 24h 信任；https 下必须复核吻合 */
+        var recHash=(exp&&(sha===exp.hash
+          ||(!sha&&exp.size===size)))?exp.hash:null;
         return modelCacheTx(db,["meta","data"],"readwrite",function(tx){
           evict.forEach(function(k){
             tx.objectStore("meta").delete(k);
@@ -7334,6 +7348,7 @@ function modelCachePut(url,buf,etag){
           modelCacheStats.entries=others.length+1;
           updateModelCacheUI();
           return true;
+        });
         });
       });
     }).catch(function(){
@@ -7443,9 +7458,13 @@ function getModelBytes(task,ctx){
 function dlFetchAfterCacheMiss(task,ctx,bypassPartial){
     modelCacheStats.misses++;ctx.fromCache=false;task.fromCache=false;
     /* (cache miss / 已替换旧缓存) */
-    var partialP=(task.partial&&task.partial.received>0)
+    /* DL_GZIP_FIX_V1 本 origin 已证实 gzip/忽略 Range 时 partial
+       续不了，跳过恢复（内存份在响应处理时清掉整文件重读） */
+    var noResumeOrigin=task._noResume||modelDlEncodingNoResume
+      ||modelDlRangeUnsupported;
+    var partialP=(task.partial&&task.partial.received>0&&!noResumeOrigin)
       ?Promise.resolve(task.partial)
-      :(bypassPartial||task._noResume)
+      :(bypassPartial||noResumeOrigin)
         ?Promise.resolve(null):modelPartialGet(task.url);
     return partialP.then(function(p){
       if(p&&p.received>0){
@@ -7455,7 +7474,10 @@ function dlFetchAfterCacheMiss(task,ctx,bypassPartial){
         modelDlStats.partialRestored++;
         if(p.total&&p.received===p.total){
           var full=dlConcatChunks(p.chunks,p.received);
-          if(modelCacheValidGlb(full)){ctx.cacheBuf=full;ctx.etag=p.etag||null;return full}
+          if(modelCacheValidGlb(full))
+            return dlVerifyComplete(task,ctx,full).then(function(buf){
+              ctx.cacheBuf=buf;ctx.etag=p.etag||null;return buf;
+            });
           return dlClearPartial(task).then(function(){
             return dlFetchStreaming(task,ctx,true);
           });
@@ -7465,7 +7487,10 @@ function dlFetchAfterCacheMiss(task,ctx,bypassPartial){
     });
 }
 /* ETag 复验：HEAD + If-None-Match，4s 封顶。
-   fresh=false 仅当确证已换版（ETag 变或 Content-Length 变）；
+   fresh=false 仅当确证已换版（ETag 变，或 identity 下
+   Content-Length 变）；DL_GZIP_FIX_V1 gzip 时 Content-Length 是
+   压缩长、与缓存解压 size 不可比，绝不以它判换版（否则每次
+   复验都误判换版、删缓存全量重下）；弱 ETag 归一 W/ 后比对。
    网络失败/超时/不支持 HEAD 一律 fresh=true 用缓存，不惩罚弱网。 */
 function dlRevalidateCache(task,hit){
   modelDlStats.cacheRevalidated++;
@@ -7479,19 +7504,27 @@ function dlRevalidateCache(task,hit){
   if(hit.etag)opts.headers["If-None-Match"]=hit.etag;
   var done=function(r){clearTimeout(timer);return r};
   return fetch(task.url,opts).then(function(res){
-    var etag=null,cl=0;
+    var etag=null,cl=0,encoding="";
     try{etag=res.headers.get("ETag")}catch(e){}
     try{cl=parseInt(res.headers.get("Content-Length")||"0",10)||0}catch(e){}
+    try{encoding=res.headers.get("Content-Encoding")||""}catch(e){}
+    var normEtag=function(e){
+      return e?String(e).replace(/^W\//,""):e;
+    };
     if(res.status===304)return done({fresh:true,definitive:true,etag:etag||hit.etag});
     if(res.status===405||res.status===501||res.status>=500)
       return done({fresh:true,etag:hit.etag});
     if(res.status===404||res.status===410)
       return done({fresh:true,etag:hit.etag}); /* 资源没了也先用缓存 */
-    if(hit.etag&&etag&&etag!==hit.etag)
+    if(hit.etag&&etag&&normEtag(etag)!==normEtag(hit.etag))
       return done({fresh:false,etag:etag}); /* 确证换版 */
-    if(cl>0&&hit.size&&cl!==hit.size)
-      return done({fresh:false,etag:etag}); /* 尺寸变，确证换版 */
-    return done({fresh:true,definitive:!!etag,etag:etag||hit.etag});
+    if(!encoding||encoding==="identity"){
+      if(cl>0&&hit.size&&cl!==hit.size)
+        return done({fresh:false,etag:etag}); /* 尺寸变，确证换版 */
+    } /* gzip: 压缩长与解压 size 不可比，跳过尺寸判定 */
+    return done({fresh:true,
+      definitive:!!(etag||((!encoding||encoding==="identity")&&cl)),
+      etag:etag||hit.etag});
   }).catch(function(){
     return done({fresh:true,etag:hit.etag});
   });
@@ -7499,8 +7532,13 @@ function dlRevalidateCache(task,hit){
 /* 单次 fetch（可因 206 不符/416/编码问题在本尝试内全量重发一次） */
 function dlFetchStreaming(task,ctx,allowRefetch){
   var p=task.partial;
+  /* DL_GZIP_FIX_V1 Accept-Encoding 是 fetch 禁止头，无法要求
+     identity 换 Range；Cache-Control:no-transform 对 Fastly 源站
+     gzip 无保证且可能改变缓存变体，评估后不发送。gzip/Range
+     不可用时靠停滞判活 + 整文件重试（HTTP 缓存可能直接命中）。 */
   var resumeFrom=(p&&p.received>0&&!task._noResume
-    &&!modelDlRangeUnsupported)?p.received:0;
+    &&!modelDlEncodingNoResume&&!modelDlRangeUnsupported)
+    ?p.received:0;
   if(resumeFrom>0)modelDlStats.resumeRequests++;
   var headers={};
   if(resumeFrom>0){
@@ -7566,7 +7604,10 @@ function dlHandleResponse(task,ctx,res,resumeFrom,allowRefetch,ctrl){
     if(p0&&p0.total&&p0.received===p0.total){
       discardBody();
       var full0=dlConcatChunks(p0.chunks,p0.received);
-      if(modelCacheValidGlb(full0)){ctx.cacheBuf=full0;return full0}
+      if(modelCacheValidGlb(full0))
+        return dlVerifyComplete(task,ctx,full0).then(function(buf){
+          ctx.cacheBuf=buf;return buf;
+        });
     }
     if(allowRefetch)return refetchFull();
     throw dlErr("data","续传范围无效 HTTP 416","续传范围无效，已清进度重下");
@@ -7591,12 +7632,19 @@ function dlHandleResponse(task,ctx,res,resumeFrom,allowRefetch,ctrl){
     ex.dlHttpStatus=status;throw ex;
   }
   /* 有 Content-Encoding 时 reader 字节与 Range 偏移不在同一表示，
-     禁用续传防拼错：本次若带 Range 续传则弃体全量重发 */
-  if(encoding&&encoding!=="identity"){
-    task._noResume=true;
+     禁用续传防拼错：本次若带 Range 续传则弃体全量重发。
+     DL_GZIP_FIX_V1 全局标记本 origin，后续任务不再发 Range、
+     不再写 partial 检查点，停滞/断连靠整文件重试。 */
+  var encoded=!!(encoding&&encoding!=="identity");
+  ctx.encoded=encoded;
+  if(encoded){
+    task._noResume=true;modelDlEncodingNoResume=true;
+    modelDlStats.gzipResponses++;
     if(resumeFrom>0&&allowRefetch)return refetchFull();
     if(task.partial)task.partial=null;
+    task.progressReceived=0;
     resumeFrom=0;
+    modelPartialDelete(task.url); /* 旧检查点续不了，删防恢复误拼 */
   }
   var total=0;
   if(status===206){
@@ -7608,7 +7656,8 @@ function dlHandleResponse(task,ctx,res,resumeFrom,allowRefetch,ctrl){
       discardBody();
       throw dlErr("data","Content-Range 不符","续传响应异常，已清进度重下");
     }
-    if(m[3]!=="*")total=+m[3];
+    if(m[3]!=="*"&&!encoded)total=+m[3];
+    /* encoded 的 Content-Range 总长是压缩表示长，不作解压 total */
     if(task.partial&&task.partial.total&&total
        &&task.partial.total!==total){
       if(allowRefetch)return refetchFull(); /* 文件已换版 */
@@ -7627,10 +7676,19 @@ function dlHandleResponse(task,ctx,res,resumeFrom,allowRefetch,ctrl){
     }
   }
   if(!total){
-    var cl=0;
-    try{cl=parseInt(res.headers.get("Content-Length")||"0",10)||0}catch(e){}
-    if(cl>0)total=(status===206)?resumeFrom+cl:cl;
-    else if(task.partial&&task.partial.total)total=task.partial.total;
+    var exp=modelAssetHash(task.url);
+    if(encoded){
+      /* DL_GZIP_FIX_V1 Content-Length 是压缩长、reader 读到的是
+         解压字节，绝不作 total（旧版必误判超长终局失败）；
+         total 取清单 size，无清单时首块回填 GLB 声明长度 */
+      total=(exp&&exp.size)?exp.size:0;
+    }else{
+      var cl=0;
+      try{cl=parseInt(res.headers.get("Content-Length")||"0",10)||0}catch(e){}
+      if(cl>0)total=(status===206)?resumeFrom+cl:cl;
+      else if(exp&&exp.size)total=exp.size;
+      else if(task.partial&&task.partial.total)total=task.partial.total;
+    }
   }
   if(!task.partial||resumeFrom===0)
     task.partial={chunks:[],received:0,total:total,etag:etag,
@@ -7710,6 +7768,16 @@ function dlReadBody(task,ctx,res,ctrl){
       task.partial.chunks.push(v);
       task.partial.received+=v.byteLength;
       ctx.bytesThisAttempt+=v.byteLength;
+      /* DL_GZIP_FIX_V1 无清单/清单过期时以 GLB 头声明长度为准
+         （实际文件解压总长）：gzip 进度/ETA/慢滴漏/超长判定
+         都用它，不用压缩 Content-Length */
+      if(ctx.encoded||!task.partial.total){
+        var declared=dlGlbDeclaredFromChunks(task.partial);
+        if(declared&&declared!==task.partial.total){
+          task.partial.total=declared;
+          task.progressTotal=declared;
+        }
+      }
       task.progressReceived=task.partial.received;
       if(task.partial.total)task.progressTotal=task.partial.total;
       var inst=v.byteLength/(dt/1000);
@@ -7749,6 +7817,59 @@ function dlReadBody(task,ctx,res,ctrl){
   }
   return loop();
 }
+/* DL_GZIP_FIX_V1 进展阈值按文件大小比例缩放：总长 5%、
+   下限 8KB、上限 256KB。整件 <256KB 的武器/模块下到过半
+   断连也算有进展，不再只给 3 次无进展机会。 */
+function dlProgressThreshold(task){
+  var exp=modelAssetHash(task.url);
+  var total=(exp&&exp.size)||task.progressTotal
+    ||(task.partial&&task.partial.total)||0;
+  if(!total)return DL_PROGRESS_MIN_BYTES;
+  return Math.min(DL_PROGRESS_MIN_BYTES,Math.max(
+    DL_PROGRESS_MIN_FLOOR,Math.floor(total*DL_PROGRESS_FRACTION)));
+}
+function dlGlbDeclaredFromChunks(p){
+  if(!p||!p.chunks||p.received<12)return 0;
+  var head=new Uint8Array(12),off=0,i;
+  for(i=0;i<p.chunks.length&&off<12;i++){
+    var c=p.chunks[i],n=Math.min(c.byteLength,12-off);
+    head.set(c.subarray(0,n),off);off+=n;
+  }
+  if(off<12)return 0;
+  if(!(head[0]===0x67&&head[1]===0x6c&&head[2]===0x54&&head[3]===0x46))
+    return 0;
+  return new DataView(head.buffer).getUint32(8,true);
+}
+/* DL_GZIP_FIX_V1 下载完成清单哈希校验（SHA-256 前 16hex）：
+   不一致清 partial + forceReload 重下一次，拦截截断/拼错续传/
+   弱 ETag 下换版拼接；重下仍是同字节则判定清单过期或服务器
+   已换版，接受实际字节不终局失败。无 subtle 时靠 GLB 声明
+   长度校验放行。返回 Promise<buf>。 */
+function dlVerifyComplete(task,ctx,buf){
+  var exp=modelAssetHash(task.url);
+  if(!exp||!exp.hash)return Promise.resolve(buf);
+  return modelCacheSha16(buf).then(function(sha){
+    if(!sha)return buf;
+    if(sha===exp.hash){
+      modelDlStats.hashVerified++;task._hashMismatchSha=null;
+      return buf;
+    }
+    modelDlStats.hashMismatch++;
+    if(task._hashMismatchSha===sha){
+      modelDlStats.hashMismatchAccepted++;
+      if(window.console)console.warn(
+        "DL_GZIP_FIX_V1 清单哈希与服务器字节不一致，接受实际字节",
+        task.url,sha,exp.hash);
+      return buf;
+    }
+    task._hashMismatchSha=sha;
+    return dlClearPartial(task).then(function(){
+      task._forceReload=true;
+      throw dlErr("data","模型哈希校验失败",
+        "数据校验失败（已清进度重下）");
+    });
+  });
+}
 function dlFinishBytes(task,ctx){
   var p=task.partial;
   if(p.total&&p.received<p.total){
@@ -7757,6 +7878,9 @@ function dlFinishBytes(task,ctx){
       "下载不完整（已保留进度续传）");
   }
   if(p.total&&p.received>p.total){
+    /* total 只来自清单/GLB 声明长度/Content-Range/identity
+       Content-Length，超长是真异常；gzip 压缩长不再作 total，
+       不会把正常解压字节误判超长 */
     return dlClearPartial(task).then(function(){
       task._forceReload=true;
       throw dlErr("data","下载字节超长","数据异常，已清进度重下");
@@ -7772,7 +7896,7 @@ function dlFinishBytes(task,ctx){
   }
   task.progressReceived=p.received;
   task.progressTotal=p.received;
-  return buf;
+  return dlVerifyComplete(task,ctx,buf);
 }
 window.__modelCache={stats:modelCacheStats,version:MODEL_CACHE_VERSION,
   clear:modelCacheClearAll,evict:modelCacheEvict};
@@ -8077,7 +8201,8 @@ function failModelAttempt(task,attemptNo,err,attemptSeq,ctx){
   if(window.console)console.error("模型加载失败（第 "+attemptNo+" 次尝试）",
     task.label,task.url,err);
   /* DL_RESUME_V1 重试分类 + 按进展预算 */
-  var madeProgress=(ctx.bytesThisAttempt||0)>=DL_PROGRESS_MIN_BYTES;
+  /* DL_GZIP_FIX_V1 阈值按文件大小比例（小文件不再必判无进展） */
+  var madeProgress=(ctx.bytesThisAttempt||0)>=dlProgressThreshold(task);
   if(!madeProgress&&(cls==="network"||cls==="server"))
     task.noProgressFails=(task.noProgressFails||0)+1;
   var retryable=false;
@@ -8307,7 +8432,8 @@ function updateModelLoadUI(){
     var t=modelDlActiveTasks[actIds[i]];
     if(!t||!t.progressReceived)continue;
     var seg=t.label+" "+dlFmtMB(t.progressReceived)
-      +(t.progressTotal?"/"+dlFmtMB(t.progressTotal):"");
+      +(t.progressTotal&&t.progressTotal>=t.progressReceived
+        ?"/"+dlFmtMB(t.progressTotal):"");
     if(t._rateEwma)seg+=" · "+dlFmtRate(t._rateEwma);
     if(t.progressTotal&&t._rateEwma>0
        &&t.progressTotal>t.progressReceived)
@@ -8342,7 +8468,8 @@ function updateModelLoadUI(){
       html+='<span>'+esc(t.label)+" — "
         +esc(t.failReason||"加载失败")
         +(got>0?"（已下 "+esc(dlFmtMB(got))
-          +(t.progressTotal?"/"+esc(dlFmtMB(t.progressTotal)):"")
+          +(t.progressTotal&&t.progressTotal>=got
+            ?"/"+esc(dlFmtMB(t.progressTotal)):"")
           +"）":"")
         +' <button type="button" data-model-retry="'+esc(t.id)+'">'
         +(got>0?"续传重试":"重试")+"</button></span>";
