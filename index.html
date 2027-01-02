@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>未央舰队 Demo</title>
-<meta name="weiyang-build" content="20270102-024414-e9f9f9c3"><!-- weiyang-build:20270102-024414-e9f9f9c3 -->
+<meta name="weiyang-build" content="20270102-025449-1b660f42"><!-- weiyang-build:20270102-025449-1b660f42 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -1355,7 +1355,7 @@ body.battle-immersive-on{overflow:hidden}
       <div class="panel">
         <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#icon-ship-destroyer"/></svg><h2>选择舰体</h2><span class="code">HULL</span></div>
         <div class="panel-body"><div class="hull-list" id="hullList"></div>
-        <p class="hint" id="hullHint">舰体决定槽位、能源与基础性能。测试版全部舰船（含旧帝国 f 系对照舰）已解锁，建造与维修免扣费、即时完成，造价数字保留供平衡判断。</p></div>
+        <p class="hint" id="hullHint">舰体决定槽位、能源与基础性能。测试版全部舰船（含旧帝国 f 系现役/旧式两套对照舰）已解锁，建造与维修免扣费、即时完成，造价数字保留供平衡判断。</p></div>
       </div>
 
       <div>
@@ -1390,7 +1390,7 @@ body.battle-immersive-on{overflow:hidden}
           <button class="icon-btn" data-preset="support"><img class="icon icon-png" src="assets/ui/icon_fleet_stat_increment.png" alt="" aria-hidden="true">支援型</button>
           <button class="icon-btn" data-preset="clear"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg>清空模块</button>
         </div>
-        <details class="spec-note"><summary>模型与模块适配说明</summary><p class="hint">3D 预览使用自建舰模型（玩家未央 s 系 21 型（护航/护卫/驱逐/巡洋各 4 型、战巡 2 型、航母 3 型，含扩充新增 14 型）加 750 米自有未央工业舰，合计 22 型未央玩家舰，旧帝国 f 系 6 艘保留原风格；钝首筒端、宽肩/机库堡与大台阶剪影，两阵营一眼可分），按真实舰长比例呈现（护卫艇/鱼雷舰 80 米至航母 2000 米、战巡 1800 米、战列舰 2250 米），不做轴向拉长：拖动旋转、滚轮或双指缩放。附加模块按逐舰适配规格安放：武器落逐舰硬点（大舰成对肩部座、单件封顶），仓库为舷侧对称箱排逐箱贴合，机库启用舰体集成机库口（导引光点亮、不叠挂假机库），装甲逐舰专属成形并逐顶点贴合舰体表面（护卫艇首块颊甲、驱逐筒侧肋甲、航母错置机库带甲、航母 II 型后置机库堡甲、工业舰货舱框架甲等；台阶处断缝跟随分段、机库口留框、无悬浮不改剪影），护盾小舰核心骑发生器舱、大舰穹顶+辐射鳍阵（敌方六角截锥），维修龙门吊跨甲板；工业舰货舱/机库/主炮/龙门均为舰体集成件，模块只驱动启用与辉光、不叠双挂件。引擎尾焰逐舰对准集成喷口亮盘的真实位置/数量/口径（焰根贴各喷口后平面、椭圆盘椭圆焰芯，Mk.I 主盘/Mk.II 点火上辅盘/Mk.III 全辅盘，焰长随舰级与档位缩放），玩家冷蓝、敌方暖橙；护盾壳按各舰纵向剖面放样贴合剪影（宽肩/细颈/机库堡随形、包住满配模块、尾部留喷口孔径），菲涅尔边缘+命中涟漪落受击面+发生器辉光，档位越高壳越厚越亮，玩家青蓝、敌方暗红橙。</p></details>
+        <details class="spec-note"><summary>模型与模块适配说明</summary><p class="hint">3D 预览使用自建舰模型（玩家未央 s 系 21 型（护航/护卫/驱逐/巡洋各 4 型、战巡 2 型、航母 3 型，含扩充新增 14 型）加 750 米自有未央工业舰，合计 22 型未央玩家舰，旧帝国 f 系 12 艘（现役 6 艘保留原风格 + 旧式 6 艘方型舰体，与现役同级数值全等、关卡混编）；钝首筒端、宽肩/机库堡与大台阶剪影，两阵营一眼可分），按真实舰长比例呈现（护卫艇/鱼雷舰 80 米至航母 2000 米、战巡 1800 米、战列舰 2250 米），不做轴向拉长：拖动旋转、滚轮或双指缩放。附加模块按逐舰适配规格安放：武器落逐舰硬点（大舰成对肩部座、单件封顶），仓库为舷侧对称箱排逐箱贴合，机库启用舰体集成机库口（导引光点亮、不叠挂假机库），装甲逐舰专属成形并逐顶点贴合舰体表面（护卫艇首块颊甲、驱逐筒侧肋甲、航母错置机库带甲、航母 II 型后置机库堡甲、工业舰货舱框架甲等；台阶处断缝跟随分段、机库口留框、无悬浮不改剪影），护盾小舰核心骑发生器舱、大舰穹顶+辐射鳍阵（敌方六角截锥），维修龙门吊跨甲板；工业舰货舱/机库/主炮/龙门均为舰体集成件，模块只驱动启用与辉光、不叠双挂件。引擎尾焰逐舰对准集成喷口亮盘的真实位置/数量/口径（焰根贴各喷口后平面、椭圆盘椭圆焰芯，Mk.I 主盘/Mk.II 点火上辅盘/Mk.III 全辅盘，焰长随舰级与档位缩放），玩家冷蓝、敌方暖橙；护盾壳按各舰纵向剖面放样贴合剪影（宽肩/细颈/机库堡随形、包住满配模块、尾部留喷口孔径），菲涅尔边缘+命中涟漪落受击面+发生器辉光，档位越高壳越厚越亮，玩家青蓝、敌方暗红橙。</p></details>
       </div>
 
       <div class="panel col-modules">
@@ -1548,14 +1548,14 @@ body.battle-immersive-on{overflow:hidden}
         <b>2 · 建造编队：</b>保存设计后建造舰船，编入前/中/后三排（每排不限数量，舰队总指挥值上限 420，单舰指挥值：护卫 3–5、驱逐 6–12、巡洋 16–20、战巡 28–35、航母 40–55、战列舰 55，随模块配置在区间内浮动），拖拽调整排位：前排承伤权重 60、中排 30、后排 10，射程决定能打到敌方哪几排。工业舰的货舱能提高战后回收，维修站自动奶队友。<br>
         <b>3 · 作战：</b>测试版 6 个节点全部开放（含终局战列舰 Boss）。全舰耐久与护盾已全面上调（双方等比、维修量同步），交火更持久、齐射轮次更多。战场尺度已放大：场地与射程 ×10（双方舰首间距 9 千米，主炮射程 9.5–15.2 千米，面板以 km 显示）、舰船间距 ×2，舰船不再闲置晃动，极速/加速度/转向全面加强；滚轮或双指可从全场视角拉近单舰。无人机为建模编队，飞往敌舰附近环绕并以激光脉冲攻击（总伤不变），环绕半径与机体尺寸按母舰舰长适配、出击半径约主炮射程 1.5 倍；维修站只支援半径内友军（5.1 km 起、每级 +0.9 km，选中维修舰可见绿色支援圈），维修无人机沿光束往返。舰船可三维机动变换高度（±3.2 km）：敌舰会自动变换高度层，选中己舰可用面板「爬升/下降/回基准层」调高，舰首俯仰随之变化。高度差有战术代价：与目标高差≤600m无惩罚，超出后主炮有效伤害每100m约−0.6%（高差项封顶−18%），炮线被中间舰（友/敌）挡住且其高度接近炮线时再减伤（遮挡封顶−15%，总修正不低于−25%）；导弹/无人机修正×0.4/×0.2。选中舰面板与第三人称锁定栏实时显示双方高差与当前修正，贴近目标高度层可消除高差惩罚。关卡敌方指挥值逐关递增（6→24→60→150→300→420），终局为满编舰队。战斗中可操控单舰：点击己方舰船选中，拖动其虚影设定移动轨迹点（Shift 拖动追加航迹点），舰船沿轨迹机动、姿态喷口（RCS）随转向与加减速喷气；选中后点敌舰改锁定目标，面板可下达开火/停火/集火齐射。顶部可切换透视/俯视/侧视三视图，拖动空白处旋转镜头、滚轮缩放，护盾先于舰体承伤。<br>
         <b>4 · 全屏第三人称操控：</b>战斗顶栏「一键全屏」放大战斗画面并尝试锁定横屏（不支持全屏的浏览器自动切换沉浸式铺满）；「第三人称操控」直接接管选中舰（未选中则接管第一艘），相机跟随舰尾上方、拖画面可环绕微调。键鼠：WASD（或方向键）舰船向四方向偏转（W 抬首爬升、S 压首俯冲、A/D 左右转），Q/E 左右横移，Z/C 左右滚转（松开自动回平），滚轮调节出力档位（倒车/停船/低速/巡航/全速，Ctrl+滚轮缩放视角），Shift 油门微调；全屏后默认隐藏鼠标（pointer lock），移动鼠标即转视角，左键主炮开火（可按住连发），Esc 退出全屏（非全屏时 Esc 退出操控），1/2/3 主炮/导弹/无人机、F 自动锁定、Tab 切换锁定。触控：左侧虚拟摇杆左右转向、上下俯仰，换挡按钮定速，右侧武器开火。自动锁定按最近与威胁选目标并保持；操控中武器改为手动开火，RCS 随转向与加减速喷气。<br>
-        <b>5 · 测试版：</b>全部舰船与模块解锁，建造、改装、维修免扣费即时完成（造价仍显示）；胜利奖励照常结算。舰船损伤会保留，编队页一键免费全队维修。未央方舰型已扩充：护航/护卫/驱逐/巡洋各 4 型、战巡 2 型、航母 3 型（另工业舰），新增 14 型种子图纸已预置设计库，指挥值与同级同区间。<br>
+        <b>5 · 测试版：</b>全部舰船与模块解锁，建造、改装、维修免扣费即时完成（造价仍显示）；胜利奖励照常结算。舰船损伤会保留，编队页一键免费全队维修。未央方舰型已扩充：护航/护卫/驱逐/巡洋各 4 型、战巡 2 型、航母 3 型（另工业舰），新增 14 型种子图纸已预置设计库，旧帝国旧式 6 型种子图纸亦已预置，指挥值与同级同区间。<br>
         <b>6 · 横竖屏：</b>手机点顶栏「横屏 / 竖屏」可切换方向（支持的浏览器会全屏锁定，不支持时旋转设备即可）；横屏船厂三栏、战斗宽幅，竖屏单列堆叠，拖虚影等触控两种方向都能用。
       </div>
     </details>
   </section>
 </div>
 <div id="toast" role="status"></div>
-<script src="assets/models/asset16.js?v=20270102-024414-e9f9f9c3"></script>
+<script src="assets/models/asset16.js?v=20270102-025449-1b660f42"></script>
 <script>
 "use strict";
 /* ================= 测试模式 =================
@@ -1621,14 +1621,20 @@ var HULLS = {
 /* 敌方：旧帝国 f 系自建舰（唯一有战列舰的系），深灰装甲+暗红标记+暖橙发光
    为模型原生材质，代码不再罩染。舰长参照己方同级：鱼雷 80=护卫艇 / 护卫 150 /
    驱逐 350 / 巡洋 800 / 战巡 1800，战列舰 2250 米定版。按包围盒等比归一化，
-   不做任何轴向拉长。 */
+   不做任何轴向拉长。旧式 eo_* 六型与现役 e_* 同级数值全等，仅舰体/模型不同，关卡混编。 */
 var ENEMY_HULLS = {
   e_torpedo:    {name:"旧帝国鱼雷舰", desc:"测试专用 · 旧帝国 f 系自建鱼雷舰，短粗重装、每舷嵌入式鱼雷舱。", len:80,   hp:210,  atk:7,  range:10000, speed:58, slots:3,  energy:6,  cargo:6,   drones:0, costA:95,  costC:0,  draw:110, model:"own_f_torpedo_v3"},
   e_frigate:    {name:"旧帝国护卫舰", desc:"测试专用 · 旧帝国 f 系自建护卫舰，深灰装甲、暗红标记。", len:150,  hp:285,  atk:9,  range:10500, speed:47, slots:4,  energy:8,  cargo:10,  drones:0, costA:140, costC:0,  draw:135, model:"own_f_frigate_v3"},
   e_destroyer:  {name:"旧帝国驱逐舰", desc:"测试专用 · 旧帝国 f 系自建驱逐舰，主炮嵌入武器舱。", len:350,  hp:470,  atk:14, range:11700, speed:38, slots:6,  energy:11, cargo:15,  drones:0, costA:260, costC:8,  draw:185, model:"own_f_destroyer_v3"},
   e_cruiser:    {name:"旧帝国巡洋舰", desc:"测试专用 · 旧帝国 f 系自建巡洋舰，全长 800 米。", len:800,  hp:880,  atk:22, range:13700, speed:30, slots:9,  energy:16, cargo:30,  drones:0, costA:520, costC:30, draw:250, model:"own_f_cruiser_v3"},
   e_battlecruiser:{name:"旧帝国战列巡洋舰", desc:"测试专用 · 旧帝国 f 系自建战列巡洋舰，全长 1800 米，与己方战巡同级。", len:1800, hp:1220, atk:27, range:14500, speed:27, slots:11, energy:19, cargo:40, drones:0, costA:790, costC:60, draw:320, model:"own_f_battlecruiser_v3"},
-  e_battleship: {name:"旧帝国战列舰", desc:"测试专用 · 自建战列舰，全长 2250 米，终局 Boss 本体。", len:2250, hp:1550, atk:33, range:15200, speed:25, slots:12, energy:21, cargo:45,  drones:0, costA:980, costC:80, draw:340, model:"own_f_battleship_v3"}
+  e_battleship: {name:"旧帝国战列舰", desc:"测试专用 · 自建战列舰，全长 2250 米，终局 Boss 本体。", len:2250, hp:1550, atk:33, range:15200, speed:25, slots:12, energy:21, cargo:45,  drones:0, costA:980, costC:80, draw:340, model:"own_f_battleship_v3"},
+  eo_torpedo:    {name:"旧帝国鱼雷舰·旧式", desc:"测试专用 · 旧帝国 f 系旧式鱼雷舰，方型舰体，与现役同级数值全等。", len:80,   hp:210,  atk:7,  range:10000, speed:58, slots:3,  energy:6,  cargo:6,   drones:0, costA:95,  costC:0,  draw:110, model:"own_f_torpedo_old1"},
+  eo_frigate:    {name:"旧帝国护卫舰·旧式", desc:"测试专用 · 旧帝国 f 系旧式护卫舰，方型舰体，与现役同级数值全等。", len:150,  hp:285,  atk:9,  range:10500, speed:47, slots:4,  energy:8,  cargo:10,  drones:0, costA:140, costC:0,  draw:135, model:"own_f_frigate_old2"},
+  eo_destroyer:  {name:"旧帝国驱逐舰·旧式", desc:"测试专用 · 旧帝国 f 系旧式驱逐舰，方型舰体，与现役同级数值全等。", len:350,  hp:470,  atk:14, range:11700, speed:38, slots:6,  energy:11, cargo:15,  drones:0, costA:260, costC:8,  draw:185, model:"own_f_destroyer_old1"},
+  eo_cruiser:    {name:"旧帝国巡洋舰·旧式", desc:"测试专用 · 旧帝国 f 系旧式巡洋舰，全长 800 米，与现役同级数值全等。", len:800,  hp:880,  atk:22, range:13700, speed:30, slots:9,  energy:16, cargo:30,  drones:0, costA:520, costC:30, draw:250, model:"own_f_cruiser_old1"},
+  eo_battlecruiser:{name:"旧帝国战列巡洋舰·旧式", desc:"测试专用 · 旧帝国 f 系旧式战列巡洋舰，全长 1800 米，与现役同级数值全等。", len:1800, hp:1220, atk:27, range:14500, speed:27, slots:11, energy:19, cargo:40, drones:0, costA:790, costC:60, draw:320, model:"own_f_battlecruiser_old1"},
+  eo_battleship: {name:"旧帝国战列舰·旧式", desc:"测试专用 · 旧帝国 f 系旧式战列舰，全长 2250 米，与现役同级数值全等（关卡 Boss 仍为现役型）。", len:2250, hp:1550, atk:33, range:15200, speed:25, slots:12, energy:21, cargo:45,  drones:0, costA:980, costC:80, draw:340, model:"own_f_battleship_old1"}
 };
 function hullDef(id){return HULLS[id]||ENEMY_HULLS[id]}
 /* 指挥值：按舰级定区间（护卫 3–5 / 驱逐 6–12 / 巡洋 16–20 / 战巡 28–35 /
@@ -1642,7 +1648,9 @@ var COMMAND_RANGE={corvette:[2,3],corvette2:[2,3],corvette3:[2,3],corvette4:[2,3
   industrial:[14,18],carrier:[40,55],carrier2:[40,55],carrier3:[40,55],
   battlecruiser:[28,35],battlecruiser2:[28,35],
   e_torpedo:[2,3],e_frigate:[3,5],e_destroyer:[6,12],e_cruiser:[16,20],
-  e_battlecruiser:[28,35],e_battleship:[55,55]};
+  e_battlecruiser:[28,35],e_battleship:[55,55],
+  eo_torpedo:[2,3],eo_frigate:[3,5],eo_destroyer:[6,12],eo_cruiser:[16,20],
+  eo_battlecruiser:[28,35],eo_battleship:[55,55]};
 var FLEET_COMMAND_CAP=420;
 function commandRange(hull){return COMMAND_RANGE[hull]||[3,5]}
 function commandValue(hull,modules,stats){
@@ -1859,7 +1867,55 @@ var ARMOR_DESIGNS = {
       {kind:"side",level:2,x:[-4.58,-2.45],y:-.08,h:.54,seg:2,profile:"scale",thick:1.15},
       {kind:"side",level:2,x:[-1.90,.90],y:-.56,h:.20,seg:4,profile:"belt",thick:1},
       {kind:"side",level:3,x:[-2.05,1.05],y:.30,h:.28,seg:4,profile:"layered",thick:.95},
-      {kind:"top",level:3,x:[-2.00,1.20],z:[.42,.86],seg:4,profile:"citadel",thick:.85}]}
+      {kind:"top",level:3,x:[-2.00,1.20],z:[.42,.86],seg:4,profile:"citadel",thick:.85}]},
+  eo_torpedo:{name:"方舱围框甲 + 低首楔甲",desc:"旧式鱼雷舰舰体方厚、舷墙近直：装甲在大型机库口前后分开成形、口上下加围框横梁不遮门，Mk.II 补低位舰首楔甲顺前段低舷宽体，Mk.III 加宽甲板边顶甲。",
+    pieces:[
+      {kind:"side",level:1,x:[-4.55,-2.25],y:-.05,h:1.15,seg:3,profile:"torpedo",thick:1.25},
+      {kind:"side",level:1,x:[-.35,1.60],y:-.10,h:1.05,seg:3,profile:"scale",thick:1.15},
+      {kind:"side",level:2,x:[-2.15,-.45],y:.62,h:.34,seg:2,profile:"belt",thick:1},
+      {kind:"side",level:2,x:[-2.15,-.45],y:-.92,h:.36,seg:2,profile:"belt",thick:1},
+      {kind:"side",level:2,x:[2.05,4.35],y:-.35,h:.85,seg:3,profile:"cheek",thick:1.05},
+      {kind:"top",level:3,x:[-3.40,1.20],z:[.45,.80],seg:5,profile:"torpedo",thick:.85}]},
+  eo_frigate:{name:"厚舷鳞甲 + 舱门围框甲",desc:"旧式护卫舰中后段厚舷用大片鳞甲，舰首收分段改颊甲；工业舱门位于前段，装甲在门前后断开、Mk.II 只补门上下围框与尾肩，不整板压门。",
+    pieces:[
+      {kind:"side",level:1,x:[-3.90,-.40],y:-.05,h:.95,seg:5,profile:"scale",thick:1.2},
+      {kind:"side",level:1,x:[2.15,3.55],y:-.15,h:.70,seg:2,profile:"cheek",thick:1.05},
+      {kind:"side",level:2,x:[-4.70,-4.05],y:-.10,h:.80,seg:1,profile:"scale",thick:1.05},
+      {kind:"side",level:2,x:[1.00,2.05],y:.34,h:.28,seg:1,profile:"belt",thick:.95},
+      {kind:"side",level:2,x:[1.00,2.05],y:-.62,h:.32,seg:1,profile:"belt",thick:.95},
+      {kind:"side",level:2,x:[3.70,4.55],y:-.20,h:.55,seg:1,profile:"cheek",thick:.95},
+      {kind:"top",level:3,x:[-3.60,-1.20],z:[.40,.78],seg:3,profile:"scale",thick:.85}]},
+  eo_destroyer:{name:"直舷层叠甲 + 大门围框甲",desc:"旧式驱逐舰全长直舷（舷面恒宽），装甲做成长段层叠厚甲；中段大机库口整段让开，Mk.II 以口上下双横梁围框、补舰首颊甲，Mk.III 加直甲板边顶甲。",
+    pieces:[
+      {kind:"side",level:1,x:[-4.55,-.35],y:-.05,h:1.00,seg:6,profile:"layered",thick:1.15},
+      {kind:"side",level:1,x:[1.65,3.90],y:-.08,h:.92,seg:3,profile:"scale",thick:1.1},
+      {kind:"side",level:2,x:[-.15,1.55],y:.68,h:.34,seg:2,profile:"belt",thick:.95},
+      {kind:"side",level:2,x:[-.15,1.55],y:-.78,h:.34,seg:2,profile:"belt",thick:.95},
+      {kind:"side",level:2,x:[4.00,4.65],y:-.15,h:.60,seg:1,profile:"cheek",thick:.95},
+      {kind:"top",level:3,x:[-3.90,3.40],z:[.40,.84],seg:7,profile:"layered",thick:.85}]},
+  eo_cruiser:{name:"舷台三带甲 + 尾段鳞甲",desc:"旧式巡洋舰中段有整段外凸舷台：装甲顺舷台分三带——台下层叠主甲、台缘窄带甲、台上斜肩薄甲，三联舱盒在带间留框；尾段窄体用鳞甲、舰首颊甲，顶甲按真实甲板宽收窄不爬舷台。",
+    pieces:[
+      {kind:"side",level:1,x:[-1.35,2.35],y:-.50,h:.40,seg:5,profile:"layered",thick:1.15},
+      {kind:"side",level:1,x:[-1.30,2.30],y:-.05,h:.18,seg:6,profile:"belt",thick:1.3},
+      {kind:"side",level:1,x:[-4.55,-1.65],y:-.05,h:.85,seg:4,profile:"scale",thick:1.1},
+      {kind:"side",level:2,x:[-1.35,2.35],y:.25,h:.34,seg:5,profile:"layered",thick:1.1},
+      {kind:"side",level:2,x:[2.65,4.35],y:-.10,h:.65,seg:3,profile:"cheek",thick:1},
+      {kind:"top",level:3,x:[-2.80,.80],z:[.30,.58],seg:4,profile:"layered",thick:.85}]},
+  eo_battlecruiser:{name:"整板直舷层叠甲 + 下带甲",desc:"旧式战巡比现役型更细长且全长整板直舷：装甲沿直舷分尾/中/首三段层叠厚甲，中段舷侧模块盒留框，Mk.II 补全长下带甲，Mk.III 加平直甲板顶甲。",
+    pieces:[
+      {kind:"side",level:1,x:[-4.60,-2.45],y:-.02,h:.72,seg:3,profile:"layered",thick:1.25},
+      {kind:"side",level:1,x:[-2.35,2.30],y:0,h:.78,seg:6,profile:"hangar",thick:1.15},
+      {kind:"side",level:1,x:[2.40,4.55],y:-.02,h:.68,seg:3,profile:"scale",thick:1.1},
+      {kind:"side",level:2,x:[-4.50,4.50],y:-.46,h:.20,seg:8,profile:"belt",thick:.95},
+      {kind:"top",level:3,x:[-3.80,3.80],z:[.45,.88],seg:7,profile:"layered",thick:.9}]},
+  eo_battleship:{name:"尾宽堡垒甲 + 前段层叠甲",desc:"旧式战列舰尾段最宽、向首缓收：尾中段做堡垒主甲，中部凹槽机库口前后断开，Mk.II 补舰首颊甲与口下横梁，Mk.III 加上舷副甲与甲板边顶甲。",
+    pieces:[
+      {kind:"side",level:1,x:[-4.65,-.75],y:-.02,h:.78,seg:5,profile:"citadel",thick:1.3},
+      {kind:"side",level:1,x:[.85,3.10],y:0,h:.74,seg:3,profile:"layered",thick:1.2},
+      {kind:"side",level:2,x:[3.30,4.60],y:-.05,h:.60,seg:2,profile:"cheek",thick:1.1},
+      {kind:"side",level:2,x:[-.60,.75],y:-.42,h:.24,seg:1,profile:"belt",thick:1},
+      {kind:"side",level:3,x:[-3.60,2.60],y:.42,h:.20,seg:6,profile:"layered",thick:.95},
+      {kind:"top",level:3,x:[-3.40,2.80],z:[.42,.84],seg:6,profile:"citadel",thick:.85}]}
 };
 function armorDesign(hull){return ARMOR_DESIGNS[hull]||ARMOR_DESIGNS.destroyer}
 var ARMOR_PROFILES = {
@@ -1874,7 +1930,7 @@ var ARMOR_PROFILES = {
   scale:[[0,.06],[.08,.92],[.30,1],[1,.86],[1,.14],[.72,0],[.18,.10]],
   layered:[[0,.10],[0,.64],[.24,.64],[.24,1],[.88,1],[1,.78],[1,.16],[.78,0],[.16,0]]
 };
-/* 集成机库口实测表（v3）：t 自舰首、h 门心高/舰高、dl×dh 净口（本地）。
+/* 集成机库口实测表（现役 v3 + 旧式 eo 实测）：t 自舰首、h 门心高/舰高、dl×dh 净口（本地）。
    机库导引光与装甲避让共用同一份，装甲板面在库口留框不遮门。 */
 var HANGAR_SPEC={ /* 新 s 系集成门实测：t 自舰首、h 门心高/舰高、dl×dh 净口；
      航母错置带左右舷门位不同，用 tPlus/tMinus 分舷 */
@@ -1905,7 +1961,13 @@ var HANGAR_SPEC={ /* 新 s 系集成门实测：t 自舰首、h 门心高/舰高
   e_destroyer:{t:[.43],h:0,dl:1.31,dh:.69},
   e_cruiser:{t:[.634,.697,.760],h:.018,dl:.50,dh:.40},
   e_battlecruiser:{t:[.459,.576,.672],h:.028,dl:.55,dh:.35},
-  e_battleship:{t:[.54],h:0,dl:1.60,dh:.44}};
+  e_battleship:{t:[.54],h:0,dl:1.60,dh:.44},
+  eo_torpedo:{t:[.629],h:-.04,dl:1.48,dh:1.07},
+  eo_frigate:{t:[.347],h:-.05,dl:.80,dh:.53},
+  eo_destroyer:{t:[.430],h:-.01,dl:1.45,dh:.91},
+  eo_cruiser:{t:[.337,.455,.572],h:-.04,dl:.53,dh:.44},
+  eo_battlecruiser:{t:[.391,.615],h:.01,dl:.70,dh:.40},
+  eo_battleship:{t:[.492],h:.05,dl:1.08,dh:.48}};
 /* 图标：assets-v1 misc UI 原图（assets/ui/）优先；无对应原图的名字走 SVG sprite */
 /* 图标适配（icon_adapt.md）：合金补 materials 原图；指挥点纠错位
    （command_point 还给 res-command，编队改 formation_number）；
@@ -1926,7 +1988,9 @@ var HULL_ICONS = {corvette:"ship-corvette",corvette2:"ship-corvette",corvette3:"
   industrial:"ship-industrial",carrier:"ship-carrier",carrier2:"ship-carrier",carrier3:"ship-carrier",
   battlecruiser:"ship-battlecruiser",battlecruiser2:"ship-battlecruiser",
   e_torpedo:"ship-corvette",e_frigate:"ship-frigate",e_destroyer:"ship-destroyer",e_cruiser:"ship-cruiser",
-  e_battlecruiser:"ship-battlecruiser",e_battleship:"ship-battleship"};
+  e_battlecruiser:"ship-battlecruiser",e_battleship:"ship-battleship",
+  eo_torpedo:"ship-corvette",eo_frigate:"ship-frigate",eo_destroyer:"ship-destroyer",eo_cruiser:"ship-cruiser",
+  eo_battlecruiser:"ship-battlecruiser",eo_battleship:"ship-battleship"};
 var ROW_ICONS = ["row-front","row-mid","row-back"];
 /* 敌方舰队编成表：[数量,舰体,名称,模块,倍率] 展开成舰船列表。
    敌方指挥值逐关递增：6 / 24 / 60 / 150 / 300 / 420（终局与玩家上限一致满编）。 */
@@ -1940,53 +2004,72 @@ function fleetSpec(rows){
 }
 var NODES = [
   {name:"残骸带巡逻", code:"WY-N01", x:12, y:72, rewardA:260, rewardC:18,
-   desc:"废弃航道上盘踞着两艘旧帝国鱼雷舰（敌方指挥值 6）。拿它们练练手，检验你的第一版设计。",
-   enemies:fleetSpec([[2,"e_torpedo","旧帝国鱼雷舰",{gun:1,missile:1,engine:1},.9]])},
+   desc:"废弃航道上盘踞着两艘旧帝国鱼雷舰（现役与旧式各一艘混编，敌方指挥值 6）。拿它们练练手，检验你的第一版设计。",
+   enemies:fleetSpec([
+     [1,"e_torpedo","旧帝国鱼雷舰",{gun:1,missile:1,engine:1},.9],
+     [1,"eo_torpedo","旧帝国鱼雷舰·旧式",{gun:1,missile:1,engine:1},.9]])},
   {name:"旧帝国锚地", code:"WY-N02", x:28, y:44, rewardA:380, rewardC:30,
    desc:"旧帝国残部以护卫舰为锚地旗舰，驱逐舰坐镇中排（敌方指挥值 24）。注意它的激光与鱼雷——护盾和航速都能帮你扛过第一轮齐射。",
    enemies:fleetSpec([
      [1,"e_frigate","锚地旗舰",{gun:2,missile:1,armor:1},.95],
-     [1,"e_frigate","旧帝国护卫舰",{gun:2,missile:1,armor:1},.9],
-     [1,"e_destroyer","锚地驱逐舰",{gun:2,missile:1,shield:1,armor:1,engine:1},.95],
+     [1,"eo_frigate","旧帝国护卫舰·旧式",{gun:2,missile:1,armor:1},.9],
+     [1,"eo_destroyer","锚地驱逐舰·旧式",{gun:2,missile:1,shield:1,armor:1,engine:1},.95],
      [1,"e_torpedo","旧帝国鱼雷舰",{gun:1},.9]])},
   {name:"晶体矿场", code:"WY-N03", x:45, y:64, rewardA:620, rewardC:65, unlockText:"解锁舰体：巡洋舰",
    desc:"矿场由旧帝国巡洋舰领队守卫（敌方指挥值 60），晶体是造高级模块的命脉。攻克后船厂将开放巡洋舰图纸。",
    enemies:fleetSpec([
-     [2,"e_frigate","鱼雷护卫舰",{gun:2,missile:1,armor:1},1],
-     [2,"e_torpedo","旧帝国鱼雷舰",{gun:1,missile:1,engine:1},1],
-     [1,"e_cruiser","矿场巡洋舰",{gun:3,missile:1,shield:2,armor:1,engine:1},1],
+     [1,"e_frigate","鱼雷护卫舰",{gun:2,missile:1,armor:1},1],
+     [1,"eo_frigate","鱼雷护卫舰·旧式",{gun:2,missile:1,armor:1},1],
+     [1,"e_torpedo","旧帝国鱼雷舰",{gun:1,missile:1,engine:1},1],
+     [1,"eo_torpedo","旧帝国鱼雷舰·旧式",{gun:1,missile:1,engine:1},1],
+     [1,"eo_cruiser","矿场巡洋舰·旧式",{gun:3,missile:1,shield:2,armor:1,engine:1},1],
      [2,"e_destroyer","矿场守卫",{gun:2,missile:1,shield:1,armor:1,engine:1},1]])},
   {name:"封锁航道", code:"WY-N04", x:60, y:36, rewardA:1400, rewardC:140, unlockText:"解锁舰体：航母",
    desc:"旧帝国封锁舰队堵死了主航道：两艘战列巡洋舰压阵（敌方指挥值 150）。带上维修站和足够的前排，耗也能耗死它。攻克后开放航母图纸。",
    enemies:fleetSpec([
-     [2,"e_frigate","封锁护卫舰",{gun:2,missile:1,armor:1},1],
-     [2,"e_torpedo","封锁鱼雷舰",{gun:1,missile:1,engine:1},1],
+     [1,"e_frigate","封锁护卫舰",{gun:2,missile:1,armor:1},1],
+     [1,"eo_frigate","封锁护卫舰·旧式",{gun:2,missile:1,armor:1},1],
+     [1,"e_torpedo","封锁鱼雷舰",{gun:1,missile:1,engine:1},1],
+     [1,"eo_torpedo","封锁鱼雷舰·旧式",{gun:1,missile:1,engine:1},1],
      [1,"e_battlecruiser","封锁旗舰",{gun:3,missile:1,shield:2,armor:2,engine:1,hangar:1},1.05],
-     [1,"e_battlecruiser","封锁战列巡洋舰",{gun:3,missile:1,shield:2,armor:2,engine:1,hangar:1},1],
-     [2,"e_cruiser","封锁巡洋舰",{gun:3,missile:1,shield:2,armor:1,engine:1},1],
-     [2,"e_destroyer","封锁驱逐舰",{gun:2,missile:1,shield:1,armor:1,engine:1},1]])},
+     [1,"eo_battlecruiser","封锁战列巡洋舰·旧式",{gun:3,missile:1,shield:2,armor:2,engine:1,hangar:1},1],
+     [1,"e_cruiser","封锁巡洋舰",{gun:3,missile:1,shield:2,armor:1,engine:1},1],
+     [1,"eo_cruiser","封锁巡洋舰·旧式",{gun:3,missile:1,shield:2,armor:1,engine:1},1],
+     [1,"e_destroyer","封锁驱逐舰",{gun:2,missile:1,shield:1,armor:1,engine:1},1],
+     [1,"eo_destroyer","封锁驱逐舰·旧式",{gun:2,missile:1,shield:1,armor:1,engine:1},1]])},
   {name:"旧帝国哨站", code:"WY-N05", x:76, y:58, rewardA:2200, rewardC:220,
    unlockText:"解锁舰体：战列巡洋舰",
    desc:"旧帝国哨站驻扎着一整支舰队（敌方指挥值 300）：四艘战列巡洋舰坐镇，护航舰群环绕，还有带维修站的支援舰。护盾与持续火力比爆发更重要。",
    enemies:fleetSpec([
-     [3,"e_frigate","哨戒护卫舰",{gun:2,missile:1,armor:1},1.05],
-     [2,"e_torpedo","哨戒鱼雷舰",{gun:1,missile:1,engine:1},1.05],
-     [1,"e_torpedo","哨戒鱼雷舰",{gun:1},1.05],
-     [3,"e_battlecruiser","哨站战列巡洋舰",{gun:3,missile:1,shield:2,armor:2,engine:1,hangar:1},1.02],
-     [1,"e_battlecruiser","哨站支援舰",{gun:2,hangar:1,shield:1,repair:1},1.02],
-     [4,"e_cruiser","哨站巡洋舰",{gun:3,missile:1,shield:2,armor:1,engine:1},1.02],
-     [5,"e_destroyer","哨站驱逐舰",{gun:2,missile:1,shield:1,armor:1,engine:1},1.02]])},
+     [2,"e_frigate","哨戒护卫舰",{gun:2,missile:1,armor:1},1.05],
+     [1,"eo_frigate","哨戒护卫舰·旧式",{gun:2,missile:1,armor:1},1.05],
+     [1,"e_torpedo","哨戒鱼雷舰",{gun:1,missile:1,engine:1},1.05],
+     [1,"eo_torpedo","哨戒鱼雷舰·旧式",{gun:1,missile:1,engine:1},1.05],
+     [1,"eo_torpedo","哨戒鱼雷舰·旧式",{gun:1},1.05],
+     [2,"e_battlecruiser","哨站战列巡洋舰",{gun:3,missile:1,shield:2,armor:2,engine:1,hangar:1},1.02],
+     [1,"eo_battlecruiser","哨站战列巡洋舰·旧式",{gun:3,missile:1,shield:2,armor:2,engine:1,hangar:1},1.02],
+     [1,"eo_battlecruiser","哨站支援舰·旧式",{gun:2,hangar:1,shield:1,repair:1},1.02],
+     [2,"e_cruiser","哨站巡洋舰",{gun:3,missile:1,shield:2,armor:1,engine:1},1.02],
+     [2,"eo_cruiser","哨站巡洋舰·旧式",{gun:3,missile:1,shield:2,armor:1,engine:1},1.02],
+     [3,"e_destroyer","哨站驱逐舰",{gun:2,missile:1,shield:1,armor:1,engine:1},1.02],
+     [2,"eo_destroyer","哨站驱逐舰·旧式",{gun:2,missile:1,shield:1,armor:1,engine:1},1.02]])},
   {name:"曲率核心争夺", code:"WY-N06", x:89, y:28, rewardA:3600, rewardC:380, unlockText:"公约嘉奖：全节点开放刷取",
    desc:"2250 米长的旧帝国战列舰——全星域唯一的战列舰级舰体——率满编舰队守着一枚曲率核心（敌方指挥值 420，与你的舰队上限一致）。这是 Demo 的终局一战，把你的最强设计都编进来。",
    enemies:fleetSpec([
-     [3,"e_frigate","近卫护卫舰",{gun:2,missile:1,armor:1},1.08],
-     [2,"e_torpedo","近卫鱼雷舰",{gun:1,missile:1,engine:1},1.08],
-     [2,"e_torpedo","近卫鱼雷舰",{gun:1},1.08],
+     [2,"e_frigate","近卫护卫舰",{gun:2,missile:1,armor:1},1.08],
+     [1,"eo_frigate","近卫护卫舰·旧式",{gun:2,missile:1,armor:1},1.08],
+     [1,"e_torpedo","近卫鱼雷舰",{gun:1,missile:1,engine:1},1.08],
+     [1,"eo_torpedo","近卫鱼雷舰·旧式",{gun:1,missile:1,engine:1},1.08],
+     [1,"e_torpedo","近卫鱼雷舰",{gun:1},1.08],
+     [1,"eo_torpedo","近卫鱼雷舰·旧式",{gun:1},1.08],
      [1,"e_battleship","旧帝国战列舰",{gun:3,missile:1,shield:2,armor:1},.98],
-     [4,"e_battlecruiser","核心战列巡洋舰",{gun:3,missile:1,shield:2,armor:2,engine:1,hangar:1},1],
-     [1,"e_battlecruiser","核心支援舰",{gun:2,hangar:1,shield:1,repair:1},1],
-     [6,"e_cruiser","护航巡洋舰",{gun:3,missile:1,shield:2,armor:1,engine:1},1],
-     [4,"e_destroyer","近卫驱逐舰",{gun:2,missile:1,shield:1,armor:1,engine:1},1.05]])}
+     [2,"e_battlecruiser","核心战列巡洋舰",{gun:3,missile:1,shield:2,armor:2,engine:1,hangar:1},1],
+     [2,"eo_battlecruiser","核心战列巡洋舰·旧式",{gun:3,missile:1,shield:2,armor:2,engine:1,hangar:1},1],
+     [1,"eo_battlecruiser","核心支援舰·旧式",{gun:2,hangar:1,shield:1,repair:1},1],
+     [3,"e_cruiser","护航巡洋舰",{gun:3,missile:1,shield:2,armor:1,engine:1},1],
+     [3,"eo_cruiser","护航巡洋舰·旧式",{gun:3,missile:1,shield:2,armor:1,engine:1},1],
+     [2,"e_destroyer","近卫驱逐舰",{gun:2,missile:1,shield:1,armor:1,engine:1},1.05],
+     [2,"eo_destroyer","近卫驱逐舰·旧式",{gun:2,missile:1,shield:1,armor:1,engine:1},1.05]])}
 ];
 var NAME_POOL = ["哨戒","锋刃","丰饶","远望","铁砧","星尘","归航","镇海","长弓","织网","磐石","晨星","熔炉","天衡","望舒","逐光"];
 
@@ -2056,7 +2139,7 @@ function enemyPower(node){
 }
 
 /* ================= 舰船低模绘制 ================= */
-/* 侧面剪影：由新 s 系 7 艘 + f 系 v3 + 工业舰的实际包围轮廓站位简化，
+/* 侧面剪影：由新 s 系 + f 系现役/旧式两套 + 工业舰的实际包围轮廓站位简化，
    每艘单独成形（钝首筒端、宽肩/机库堡与大台阶），不再共用旧低模。 */
 var HULL_SHAPES = {
   corvette:{body:[[-.50,-.09],[-.36,-.16],[-.22,-.11],[.05,-.08],[.28,-.13],[.46,-.11],[.50,-.02],[.46,.12],[.10,.17],[-.30,.16],[-.48,.11]],
@@ -2114,7 +2197,19 @@ var HULL_SHAPES = {
   e_battlecruiser:{body:[[-.50,-.07],[-.34,-.09],[-.22,-.12],[.05,-.13],[.18,-.10],[.36,-.08],[.50,-.06],[.44,.07],[.18,.11],[0,.13],[-.26,.12],[-.44,.09]],
     deck:[[-.20,-.12],[-.10,-.22],[.10,-.22],[.16,-.12]],bridge:[0,-.22],stripe:.36},
   e_battleship:{body:[[-.50,-.09],[-.34,-.10],[-.20,-.12],[0,-.14],[.18,-.11],[.36,-.09],[.50,-.03],[.44,.07],[.18,.12],[0,.14],[-.26,.13],[-.44,.09]],
-    deck:[[-.22,-.13],[-.12,-.24],[.08,-.24],[.14,-.12]],bridge:[-.02,-.24],stripe:.35}
+    deck:[[-.22,-.13],[-.12,-.24],[.08,-.24],[.14,-.12]],bridge:[-.02,-.24],stripe:.35},
+  eo_torpedo:{body:[[-0.5,-0.23],[-0.45,-0.23],[-0.35,-0.295],[-0.25,-0.299],[-0.15,-0.319],[-0.05,-0.321],[0.05,-0.295],[0.15,-0.295],[0.25,-0.295],[0.35,-0.258],[0.45,-0.188],[0.5,0.034],[0.45,0.252],[0.35,0.321],[0.25,0.286],[0.15,0.28],[0.05,0.293],[-0.05,0.293],[-0.15,0.292],[-0.25,0.277],[-0.35,0.316],[-0.45,0.259],[-0.5,0.256]],
+    deck:[[-0.14,-0.291],[-0.1,-0.339],[0,-0.339],[0.04,-0.291]],bridge:[-0.05,-0.339],stripe:.35},
+  eo_frigate:{body:[[-0.5,-0.203],[-0.45,-0.203],[-0.35,-0.237],[-0.25,-0.189],[-0.15,-0.189],[-0.05,-0.226],[0.05,-0.233],[0.15,-0.231],[0.25,-0.205],[0.35,-0.196],[0.45,-0.201],[0.5,0.055],[0.45,0.182],[0.35,0.222],[0.25,0.239],[0.15,0.235],[0.05,0.243],[-0.05,0.241],[-0.15,0.236],[-0.25,0.233],[-0.35,0.223],[-0.45,0.207],[-0.5,0.205]],
+    deck:[[-0.44,-0.207],[-0.4,-0.255],[-0.3,-0.255],[-0.26,-0.207]],bridge:[-0.35,-0.255],stripe:.35},
+  eo_destroyer:{body:[[-0.5,-0.198],[-0.45,-0.198],[-0.35,-0.198],[-0.25,-0.204],[-0.15,-0.237],[-0.05,-0.237],[0.05,-0.204],[0.15,-0.204],[0.25,-0.204],[0.35,-0.21],[0.45,-0.203],[0.5,0.012],[0.45,0.202],[0.35,0.231],[0.25,0.237],[0.15,0.237],[0.05,0.231],[-0.05,0.231],[-0.15,0.237],[-0.25,0.237],[-0.35,0.231],[-0.45,0.202],[-0.5,0.202]],
+    deck:[[-0.24,-0.207],[-0.2,-0.255],[-0.1,-0.255],[-0.06,-0.207]],bridge:[-0.15,-0.255],stripe:.35},
+  eo_cruiser:{body:[[-0.5,-0.106],[-0.45,-0.106],[-0.35,-0.127],[-0.25,-0.161],[-0.15,-0.232],[-0.05,-0.18],[0.05,-0.081],[0.15,-0.147],[0.25,-0.147],[0.35,-0.131],[0.45,-0.097],[0.5,0.043],[0.45,0.151],[0.35,0.147],[0.25,0.204],[0.15,0.229],[0.05,0.209],[-0.05,0.187],[-0.15,0.236],[-0.25,0.179],[-0.35,0.141],[-0.45,0.164],[-0.5,0.164]],
+    deck:[[-0.24,-0.202],[-0.2,-0.25],[-0.1,-0.25],[-0.06,-0.202]],bridge:[-0.15,-0.25],stripe:.35},
+  eo_battlecruiser:{body:[[-0.5,-0.094],[-0.45,-0.116],[-0.35,-0.122],[-0.25,-0.123],[-0.15,-0.123],[-0.05,-0.123],[0.05,-0.113],[0.15,-0.113],[0.25,-0.107],[0.35,-0.125],[0.45,-0.107],[0.5,0.003],[0.45,0.121],[0.35,0.127],[0.25,0.126],[0.15,0.127],[0.05,0.127],[-0.05,0.128],[-0.15,0.128],[-0.25,0.128],[-0.35,0.126],[-0.45,0.125],[-0.5,0.105]],
+    deck:[[0.26,-0.095],[0.3,-0.143],[0.4,-0.143],[0.44,-0.095]],bridge:[0.35,-0.143],stripe:.35},
+  eo_battleship:{body:[[-0.5,-0.106],[-0.45,-0.119],[-0.35,-0.13],[-0.25,-0.13],[-0.15,-0.119],[-0.05,-0.137],[0.05,-0.136],[0.15,-0.119],[0.25,-0.119],[0.35,-0.119],[0.45,-0.119],[0.5,-0.011],[0.45,0.096],[0.35,0.124],[0.25,0.125],[0.15,0.134],[0.05,0.134],[-0.05,0.131],[-0.15,0.132],[-0.25,0.138],[-0.35,0.13],[-0.45,0.095],[-0.5,0.083]],
+    deck:[[-0.14,-0.107],[-0.1,-0.155],[0,-0.155],[0.04,-0.107]],bridge:[-0.05,-0.155],stripe:.35}
 };
 function poly(ctx,pts,L,H,fill,stroke){
   ctx.beginPath();
@@ -2480,7 +2575,7 @@ function renderResources(){
 function renderObjective(){
   var txt, step;
   if(TEST_MODE){
-    $("objectiveText").innerHTML="测试版全解锁：22 型未央玩家舰（含扩充新增 14 型）+ 6 艘旧帝国对照舰、全部模块与 6 个节点（含战列舰 Boss）直接可用，建造维修免扣费。去船厂改设计、编队页调前中后排，再出击验收。";
+    $("objectiveText").innerHTML="测试版全解锁：22 型未央玩家舰（含扩充新增 14 型）+ 12 艘旧帝国对照舰（现役/旧式两套）、全部模块与 6 个节点（含战列舰 Boss）直接可用，建造维修免扣费。去船厂改设计、编队页调前中后排，再出击验收。";
     $("objectiveSteps").innerHTML=[1,2,3,4].map(function(){return '<i class="on"></i>'}).join("");
     return;
   }
@@ -2575,7 +2670,8 @@ function pips(el,used,cap,cls){
 /* 性能条标准线：以同舰级各种子（标准）设计的属性均值作为该舰级
    标准设计数值，蓝线标在每条性能条上，±% 为当前设计相对标准的
    偏离。STANDARD_FITS 与初始化种子图纸配装保持一致；旧帝国 f 系
-   对照舰按同级未央舰级标准对照（战列舰以其自身种子为标准）。 */
+   对照舰按同级未央舰级标准对照（战列舰以其自身种子为标准）；
+   旧式 eo_* 不入 STANDARD_FITS，按同级标准对照（战列舰级以现役 e_battleship 种子为标准）。 */
 var STANDARD_FITS={
   corvette:{gun:1,shield:1,engine:1},corvette2:{gun:1,shield:1,engine:1},
   corvette3:{gun:2,missile:1},corvette4:{cargo:2,repair:1,engine:1},
@@ -2602,7 +2698,8 @@ var HULL_CLASS={corvette:"护航艇级",corvette2:"护航艇级",corvette3:"护�
   cruiser:"巡洋舰级",cruiser2:"巡洋舰级",cruiser3:"巡洋舰级",cruiser4:"巡洋舰级",e_cruiser:"巡洋舰级",
   industrial:"工业舰级",carrier:"航母级",carrier2:"航母级",carrier3:"航母级",
   battlecruiser:"战列巡洋舰级",battlecruiser2:"战列巡洋舰级",e_battlecruiser:"战列巡洋舰级",
-  e_battleship:"战列舰级"};
+  e_battleship:"战列舰级",eo_torpedo:"护航艇级",eo_frigate:"护卫舰级",eo_destroyer:"驱逐舰级",
+  eo_cruiser:"巡洋舰级",eo_battlecruiser:"战列巡洋舰级",eo_battleship:"战列舰级"};
 function hullClassOf(id){return HULL_CLASS[id]||"舰级"}
 var classStdCache={};
 function classStandard(hullId){
@@ -2743,7 +2840,8 @@ $("saveAndBuild").addEventListener("click",function(){
    assets/side/<hull>_side_v1.webp，新路径防缓存），不再用程序化剪影。 */
 var SIDE_IMAGES={corvette:1,corvette2:1,corvette3:1,corvette4:1,frigate:1,frigate2:1,frigate3:1,frigate4:1,
   destroyer:1,destroyer2:1,destroyer3:1,destroyer4:1,cruiser:1,cruiser2:1,cruiser3:1,cruiser4:1,
-  industrial:1,carrier:1,carrier2:1,carrier3:1,battlecruiser:1,battlecruiser2:1,e_torpedo:1,e_frigate:1,e_destroyer:1,e_cruiser:1,e_battlecruiser:1,e_battleship:1};
+  industrial:1,carrier:1,carrier2:1,carrier3:1,battlecruiser:1,battlecruiser2:1,e_torpedo:1,e_frigate:1,e_destroyer:1,e_cruiser:1,e_battlecruiser:1,e_battleship:1,
+  eo_torpedo:1,eo_frigate:1,eo_destroyer:1,eo_cruiser:1,eo_battlecruiser:1,eo_battleship:1};
 function sideImageHtml(d,s){
   var tag='<span class="d-tag">'+esc(d.code)+' · '+hullDef(d.hull).len+' m · 侧视图</span>'+
     '<span class="d-cmd">指挥值 '+s.command+'</span>';
@@ -2816,7 +2914,8 @@ var shipSeq=1;
 var DEFAULT_ROW={corvette:0,corvette2:0,corvette3:0,corvette4:2,frigate:0,frigate2:0,frigate3:1,frigate4:1,
   destroyer:1,destroyer2:2,destroyer3:0,destroyer4:2,cruiser:1,cruiser2:1,cruiser3:2,cruiser4:1,
   carrier:2,carrier2:2,carrier3:2,battlecruiser:1,battlecruiser2:1,industrial:2,
-  e_torpedo:0,e_frigate:0,e_destroyer:1,e_cruiser:1,e_battlecruiser:1,e_battleship:1};
+  e_torpedo:0,e_frigate:0,e_destroyer:1,e_cruiser:1,e_battlecruiser:1,e_battleship:1,
+  eo_torpedo:0,eo_frigate:0,eo_destroyer:1,eo_cruiser:1,eo_battlecruiser:1,eo_battleship:1};
 function defaultRow(hull){return DEFAULT_ROW[hull]!==undefined?DEFAULT_ROW[hull]:1}
 function shipsInRow(row){return fleetShips().filter(function(x){return x.row===row})}
 /* 武器射程档：1 近程 / 2 标准主炮 / 3 远程导弹（无人机不受排位限制） */
@@ -3238,7 +3337,8 @@ var HULL_WIDTH_FRAC={corvette:.377,corvette2:.318,corvette3:.404,corvette4:.411,
   destroyer:.265,destroyer2:.266,destroyer3:.283,destroyer4:.288,
   cruiser:.264,cruiser2:.267,cruiser3:.285,cruiser4:.251,industrial:.336,
   carrier:.329,carrier2:.373,carrier3:.346,battlecruiser:.265,battlecruiser2:.301,e_torpedo:.278,e_frigate:.301,e_destroyer:.285,
-  e_cruiser:.310,e_battlecruiser:.289,e_battleship:.256}; /* 包围盒宽/长（新 s 系实测） */
+  e_cruiser:.310,e_battlecruiser:.289,e_battleship:.256,
+  eo_torpedo:.427,eo_frigate:.347,eo_destroyer:.320,eo_cruiser:.353,eo_battlecruiser:.226,eo_battleship:.246}; /* 包围盒宽/长（逐舰实测，eo 按旧式 GLB） */
 function shipWorldDims(hull){
   var d=hullDef(hull),L=d.len/10;
   var tpl=(typeof templates3D!=="undefined")?templates3D[hull]:null;
@@ -5690,8 +5790,8 @@ function animate(now){
 }
 
 /* ================= 3D 引擎（Three.js + 自建舰模型） =================
-   舰体：28 艘自建舰（22 型未央玩家舰含扩充新增 14 型与 750 米自有
-   未央工业舰 + 旧帝国 f 系 6 艘），lite GLB（_newstyle/_expand1 新路径防缓存）；
+   舰体：34 艘自建舰（22 型未央玩家舰含扩充新增 14 型与 750 米自有
+   未央工业舰 + 旧帝国 f 系 12 艘，现役/旧式两套），lite GLB（_newstyle/_expand1 新路径防缓存）；
    大舰（航母/战巡/巡洋 9 型）与工业舰船厂预览懒加载高模
    （MODEL_FULL_FILES）、战斗用 lite。朝向：舰首统一 glTF +Z（flipYaw=0），加载时
    wrap.rotation.y=+π/2 把舰首转到装配空间 +X、舰尾 -X；战斗整船
@@ -5724,10 +5824,13 @@ var MODEL_FILES = {
   battlecruiser2:"assets/models/battlecruiser2.glb",
   e_torpedo:"assets/models/e_torpedo.glb", e_frigate:"assets/models/e_frigate.glb",
   e_destroyer:"assets/models/e_destroyer.glb", e_cruiser:"assets/models/e_cruiser.glb",
-  e_battlecruiser:"assets/models/e_battlecruiser.glb", e_battleship:"assets/models/e_battleship.glb"
+  e_battlecruiser:"assets/models/e_battlecruiser.glb", e_battleship:"assets/models/e_battleship.glb",
+  eo_torpedo:"assets/models/own_f_torpedo_old1.glb", eo_frigate:"assets/models/own_f_frigate_old2.glb",
+  eo_destroyer:"assets/models/own_f_destroyer_old1.glb", eo_cruiser:"assets/models/own_f_cruiser_old1.glb",
+  eo_battlecruiser:"assets/models/own_f_battlecruiser_old1.glb", eo_battleship:"assets/models/own_f_battleship_old1.glb"
 };
 /* 大舰高模（集成组L）：9 艘合并高模（prim<40、3.6–7MB）+ 工业舰 LOD0。
-   只注册在此表、绝不进 MODEL_FILES——初始 47 队列零高模请求；船厂点开
+   只注册在此表、绝不进 MODEL_FILES——初始 53 队列零高模请求；船厂点开
    对应大舰才懒加载（ensureFullPreview，复用队列/超时/重试），到达前预览
    用 lite、到达后自动切换，战斗恒用 lite（远距 LOD）。移动端同样允许
    单舰预览高模，靠模板缓存上限 2 艘 LRU 淘汰释放几何/纹理控内存。
@@ -5757,11 +5860,12 @@ function fullHullOfKey(key){
   return null;
 }
 function isFullTemplateKey(key){return !!fullHullOfKey(key)}
-/* 自建舰集合：原生材质保留 + 抑制程序化双挂件（14 艘全自建） */
+/* 自建舰集合：原生材质保留 + 抑制程序化双挂件（34 艘全自建） */
 var OWN_SHIPS = {corvette:1,corvette2:1,corvette3:1,corvette4:1,frigate:1,frigate2:1,frigate3:1,frigate4:1,
   destroyer:1,destroyer2:1,destroyer3:1,destroyer4:1,cruiser:1,cruiser2:1,cruiser3:1,cruiser4:1,
   industrial:1,carrier:1,carrier2:1,carrier3:1,battlecruiser:1,battlecruiser2:1,
-  e_torpedo:1,e_frigate:1,e_destroyer:1,e_cruiser:1,e_battlecruiser:1,e_battleship:1};
+  e_torpedo:1,e_frigate:1,e_destroyer:1,e_cruiser:1,e_battlecruiser:1,e_battleship:1,
+  eo_torpedo:1,eo_frigate:1,eo_destroyer:1,eo_cruiser:1,eo_battlecruiser:1,eo_battleship:1};
 var WEAPON_FILES = {
   gunL:"assets/models/gunL.glb", gunS:"assets/models/gunS.glb",
   missileM:"assets/models/missileM.glb", missileH:"assets/models/missileH.glb",
@@ -5860,7 +5964,7 @@ function cyl3(mat,r,len,x,y,z,parent,axis){
    - 新模型到达清 shipTemplateCache 与该舰贴合缓存，就绪时再
      wholesale 清 deck/shield/shipTemplate（兜底结果另有
      不入缓存守卫，见 deckFootprint3D/sideAt3D/hullShieldProfile）；
-   - 大舰高模（9 型 *_full + 工业舰 LOD0）不进初始 47 队列，
+   - 大舰高模（9 型 *_full + 工业舰 LOD0）不进初始 53 队列，
      船厂点开对应大舰才懒加载（ensureFullPreview），到达前预览
      用 lite、到达后自动切换，战斗恒用 lite；移动端也允许单舰
      预览高模，模板缓存上限 2 艘，超限 LRU 淘汰并 dispose
@@ -5872,7 +5976,7 @@ function cyl3(mat,r,len,x,y,z,parent,axis){
      （旧 geometry boundingBox 角点法对旋转节点会把空角撑进盒：
      护卫 I 宽测成 80.0m、真值 49.2m，护卫 III 123.4 vs 53.3，
      驱逐 I 高 90.2 vs 56.6），并做有限性校验。逐顶点为扁平
-     数组单遍循环（无逐顶点分配），初始 47 件合计约 160 万
+     数组单遍循环（无逐顶点分配），初始 53 件合计约 185 万
      顶点、单艘高模至多约 43 万，分散在各模型到达回调里。 */
 var MODEL_LOAD_CONCURRENCY=3;
 var MODEL_LOAD_TIMEOUT_MS=25000;
@@ -6411,7 +6515,7 @@ function loadModels3D(){
   Object.keys(MODEL_FILES).forEach(function(hull){
     if(hull==="industrial_lod0")return; /* 高模懒加载，见 ensureFullPreview */
     enqueueModel("hull",hull,MODEL_FILES[hull],true,true);
-  }); /* 初始队列恒 47 件（28 舰体 lite + 10 武器 + 9 模块），零高模 */
+  }); /* 初始队列恒 53 件（34 舰体 lite + 10 武器 + 9 模块），零高模 */
   Object.keys(WEAPON_FILES).forEach(function(key){
     enqueueModel("weapon",key,WEAPON_FILES[key],true,true);
   });
@@ -6666,7 +6770,7 @@ function mountModule3D(key,targetL,targetW,targetH,x,y,z,enemy,attach,yaw,opts){
 var armorSamplerCache={}, armorGeoCache={}, armorMatCache={};
 var ARMOR_REPORT=[];
 function armorMatExcluded(name){
-  return /glow|accent|_gun|_jet|bridge|cavity|贴花|舷窗|灯|引擎|火炮|贴图_机库|舰桥/.test(name||"");
+  return /glow|accent|_gun|_jet|bridge|cavity|贴花|舷窗|灯|发光|微光|引擎|火炮|贴图_机库|舰桥/.test(name||"");
 }
 function buildArmorSampler(cacheHull,hullGroup){
   if(armorSamplerCache[cacheHull])return armorSamplerCache[cacheHull];
@@ -7048,7 +7152,8 @@ var HULL_TINT=(function(){
       f_gun:[.97,.96,.94],f_jet:[.96,.94,.91],f_bridge:[1,.99,.96]},
     e_battleship:{f_armor:[.92,.94,1.0],f_armor2:[.78,.80,.86],f_mech:[.62,.64,.70],
       f_gun:[.78,.80,.86],f_jet:[.62,.64,.70],f_bridge:[.92,.94,1.0]}};
-  /* e_cruiser / e_battlecruiser 贴图已烘暗，tint=1 不入表 */
+  /* e_cruiser / e_battlecruiser 贴图已烘暗，tint=1 不入表；
+     eo_* 六型材质自带 baseColorFactor/预烘贴图，tint=1 亦不入表（armor_tint.md §3） */
 })();
 /* 集成喷口锚点表（2026-12-28 按各舰 GLB s_jet/f_jet 亮盘面逐盘实测）：
    每盘一条 [z, y, dy, dz, x, aux]，本地单位舰长=10、舰首 +X；
@@ -7165,7 +7270,33 @@ var ENGINE_ANCHORS={
   e_battleship:{flameLen:3.3,list:[
     [.23,-.04,.23,.24,-5.00,0],[-.23,-.04,.23,.24,-5.00,0],
     [.60,.06,.15,.15,-5.00,1],[-.60,.06,.15,.15,-5.00,1],
-    [.60,-.15,.15,.15,-5.00,2],[-.60,-.15,.15,.15,-5.00,2]]}
+    [.60,-.15,.15,.15,-5.00,2],[-.60,-.15,.15,.15,-5.00,2]]},
+  eo_torpedo:{flameLen:4.2,list:[
+    [0,.04,.97,.97,-4.98,0],[1.31,.04,.82,.82,-4.98,0],[-1.31,.04,.82,.82,-4.98,0],
+    [1.31,.96,.39,.39,-4.98,1],[-1.31,.96,.39,.39,-4.98,1]]},
+  eo_frigate:{flameLen:3.9,list:[
+    [.60,-.12,.39,.39,-5.00,0],[-.60,-.12,.39,.39,-5.00,0],
+    [1.30,-.12,.32,.32,-4.99,1],[-1.30,-.12,.32,.32,-4.99,1],
+    [0,.29,.18,.18,-5.00,2],[0,-.54,.18,.18,-5.00,2]]},
+  eo_destroyer:{flameLen:3.7,list:[
+    [0,.38,.34,.34,-4.90,0],[0,-.40,.34,.34,-4.90,0],
+    [1.20,.35,.29,.29,-4.90,1],[-1.20,.35,.29,.29,-4.90,1],
+    [1.38,.71,.09,.10,-4.93,1],[-1.38,.71,.09,.10,-4.93,1],
+    [1.20,-.37,.29,.29,-4.90,2],[-1.20,-.37,.29,.29,-4.90,2],
+    [1.38,-.73,.09,.10,-4.93,2],[-1.38,-.73,.09,.10,-4.93,2]]},
+  eo_cruiser:{flameLen:3.6,list:[
+    [.35,.08,.30,.30,-4.93,0],[-.35,.08,.30,.30,-4.93,0],
+    [.35,-.39,.30,.30,-4.93,0],[-.35,-.39,.30,.30,-4.93,0],
+    [.66,.25,.09,.09,-4.97,1],[-.66,.25,.09,.09,-4.97,1],
+    [.66,-.56,.08,.09,-4.97,2],[-.66,-.56,.08,.09,-4.97,2]]},
+  eo_battlecruiser:{flameLen:3.4,list:[
+    [0,.18,.30,.30,-4.96,0],[0,-.28,.30,.30,-4.96,0],
+    [.80,.18,.28,.28,-4.96,1],[-.80,.18,.28,.28,-4.96,1],
+    [.80,-.28,.28,.28,-4.96,2],[-.80,-.28,.28,.28,-4.96,2]]},
+  eo_battleship:{flameLen:3.3,list:[
+    [.25,.07,.29,.29,-4.99,0],[-.25,.07,.29,.29,-4.99,0],
+    [.96,.23,.18,.18,-4.99,1],[-.96,.23,.18,.18,-4.99,1],
+    [.96,-.10,.18,.18,-4.99,2],[-.96,-.10,.18,.18,-4.99,2]]}
 };
 var REDUCED_MOTION=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 var IS_MOBILE=Math.min(window.innerWidth,window.innerHeight)<760; /* 横屏宽>760 仍按手机档粒子/几何 */
@@ -8005,6 +8136,26 @@ function buildShip3DInner(hull,modules,enemy,context){
                         [-2.6,0,.55,"fGun",.38],[-3.8,0,.55,"fGun",.38],
                         [0.5,.65,.5,"fLon",.35],[0.5,-.65,.5,"fLon",.35]],
       missile:[[[-1.2,.65,.6,"fTorpedo",.42],[-1.2,-.65,.6,"fTorpedo",.42]],
+               [[1.2,0,.36,"fBomb",.08]]]},
+    eo_torpedo:{gun:[[0.8,.90,.6,"fLonTurret",.1],[0.8,-.90,.6,"fLonTurret",.1]],
+      missile:[[[-1.8,1.20,1.0,"fTorpedo",.42],[-1.8,-1.20,1.0,"fTorpedo",.42]]]},
+    eo_frigate:{gun:[[1.5,1.05,.6,"fLonTurret",.1],[1.5,-1.05,.6,"fLonTurret",.1],
+                     [-2.8,0,.7,"fLon",.35]],
+      missile:[[[-0.6,.85,.45,"fBomb",.08],[-0.6,-.85,.45,"fBomb",.08]]]},
+    eo_destroyer:{gun:[[1.8,.60,.6,"fLon",.35],[1.8,-.60,.6,"fLon",.35],
+                       [-1.4,1.05,.5,"fLonTurret",.1],[-1.4,-1.05,.5,"fLonTurret",.1]],
+      missile:[[[-3.3,.95,.6,"fTorpedo",.42],[-3.3,-.95,.6,"fTorpedo",.42]]]},
+    eo_cruiser:{gun:[[3.4,0,.6,"fGun",.38],[2.0,0,.6,"fGun",.38],[-3.0,0,.6,"fLon",.35],
+                     [-1.2,.85,.45,"fLonTurret",.1],[-1.2,-.85,.45,"fLonTurret",.1]],
+      missile:[[[0.5,1.20,.7,"fTorpedo",.42],[0.5,-1.20,.7,"fTorpedo",.42]]]},
+    eo_battlecruiser:{gun:[[3.6,0,.55,"fGun",.38],[1.6,0,.55,"fGun",.38],[-3.0,0,.55,"fGun",.38],
+                           [-0.8,.70,.55,"fLon",.35],[-0.8,-.70,.55,"fLon",.35]],
+      missile:[[[0.2,.75,.65,"fTorpedo",.42],[0.2,-.75,.65,"fTorpedo",.42]],
+               [[-1.6,0,.38,"fBomb",.08]]]},
+    eo_battleship:{gun:[[3.8,0,.55,"fGun",.38],[2.4,0,.55,"fGun",.38],
+                        [-2.6,0,.55,"fGun",.38],[-3.8,0,.55,"fGun",.38],
+                        [0.5,.68,.5,"fLon",.35],[0.5,-.68,.5,"fLon",.35]],
+      missile:[[[-1.2,.72,.6,"fTorpedo",.42],[-1.2,-.72,.6,"fTorpedo",.42]],
                [[1.2,0,.36,"fBomb",.08]]]}
   };
   var turrets=[];
@@ -8040,7 +8191,8 @@ function buildShip3DInner(hull,modules,enemy,context){
     destroyer2:[2.6,-.05],destroyer3:[-1.6,-.05],destroyer4:[1.8,-.05],
     cruiser2:[2.4,-.15],cruiser3:[2.6,-.05],cruiser4:[2.6,-.05],
     battlecruiser2:[1.6,-.05],carrier3:[-0.4,-.15],
-    e_battleship:[-3.3,-.08]};
+    e_battleship:[-3.3,-.08],eo_torpedo:[0.3,-.08],eo_frigate:[-0.25,-.08],
+    eo_destroyer:[-1.8,.02],eo_cruiser:[1.5,-.18],eo_battlecruiser:[-0.75,-.08],eo_battleship:[-2.6,.02]};
   /* 新 s 系：箱排避开机库门（护航后肩/护卫前舱/驱逐筒侧/巡洋前筒/
      战巡楔体/航母机库带下沿/航母II前筒），逐箱水平射线贴合 */
   if(m.cargo>0&&hull==="industrial"){
@@ -8141,7 +8293,8 @@ function buildShip3DInner(hull,modules,enemy,context){
     carrier:.50,carrier2:.42,carrier3:.50,e_battleship:.64,industrial:.55,
     corvette2:.45,corvette3:.50,corvette4:.35,frigate2:.50,frigate3:.35,frigate4:.52,
     destroyer2:.50,destroyer3:.55,destroyer4:.70,cruiser2:.45,cruiser3:.65,cruiser4:.50,
-    battlecruiser2:.50};
+    battlecruiser2:.50,eo_torpedo:.62,eo_frigate:.60,eo_destroyer:.60,
+    eo_cruiser:.62,eo_battlecruiser:.64,eo_battleship:.64};
   if(m.repair>0&&hull==="industrial"){
     var rGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:softDotCached(),
       color:0x37d99a,transparent:true,opacity:0.35,blending:THREE.AdditiveBlending,
@@ -8263,7 +8416,8 @@ function buildShip3DInner(hull,modules,enemy,context){
     var SHIELD_SMALL={corvette:[-0.2,1.2,.85],corvette2:[-0.6,1.1,.8],corvette3:[0,1.1,.8],corvette4:[0.2,1.1,.8],
       frigate:[2.0,1.1,.75],frigate2:[-0.4,1.1,.75],frigate3:[-0.6,1.05,.72],frigate4:[-0.2,1.05,.72],
       destroyer:[-0.6,1.0,.7],destroyer2:[0,1.0,.7],destroyer3:[-0.8,1.0,.7],destroyer4:[0.2,1.0,.7]};
-    var SHIELD_F_SMALL={e_torpedo:[0.5,.75],e_frigate:[-1.6,.6],e_destroyer:[0.6,.51]};
+    var SHIELD_F_SMALL={e_torpedo:[0.5,.75],e_frigate:[-1.6,.6],e_destroyer:[0.6,.51],
+      eo_torpedo:[0.5,.75],eo_frigate:[-1.6,.6],eo_destroyer:[0.6,.51]};
     if(SHIELD_SMALL[hull]){
       var ss=SHIELD_SMALL[hull],cabH2=ss[1]*0.33,coreH2=ss[2]*0.53;
       var cab=mountShieldPiece("shieldCabin",ss[1],ss[1]*0.40,cabH2,ss[0],0,0xc3ced7);
@@ -8326,7 +8480,10 @@ function buildShip3DInner(hull,modules,enemy,context){
       /* 敌方大舰：xh_08 六角截锥主件 + c 辅助节点 */
       var FMAIN={e_cruiser:{xs:[0.5],len:.5,aux:[[2.0,.65],[2.0,-.65],[-1.2,.95],[-1.2,-.95]],auxLen:.2},
         e_battlecruiser:{xs:[1.2,-1.2],len:.4,aux:[[2.6,.55],[2.6,-.55],[-2.6,.75],[-2.6,-.75]],auxLen:.16},
-        e_battleship:{xs:[1.6,-1.6],len:.4,aux:[[3.0,.55],[3.0,-.55],[-3.0,.7],[-3.0,-.7]],auxLen:.16}};
+        e_battleship:{xs:[1.6,-1.6],len:.4,aux:[[3.0,.55],[3.0,-.55],[-3.0,.7],[-3.0,-.7]],auxLen:.16},
+        eo_cruiser:{xs:[0.5],len:.5,aux:[[2.0,1.0],[2.0,-1.0],[-1.2,1.0],[-1.2,-1.0]],auxLen:.2},
+        eo_battlecruiser:{xs:[1.2,-1.2],len:.4,aux:[[2.6,.9],[2.6,-.9],[-2.6,.9],[-2.6,-.9]],auxLen:.16},
+        eo_battleship:{xs:[1.6,-1.6],len:.4,aux:[[3.0,1.0],[3.0,-1.0],[-3.0,1.0],[-3.0,-1.0]],auxLen:.16}};
       var fm=FMAIN[hull]||FMAIN.e_cruiser;
       fm.xs.forEach(function(mx){
         var mh=fm.len*0.46;
@@ -9613,6 +9770,13 @@ function renderBattle3D(now,dt){
     addDesign("指挥支援级巡洋舰 IV 型","cruiser4",{repair:2,hangar:1,gun:2,shield:1,engine:1,cargo:1});
     addDesign("三阶炮堡级战列巡洋舰 II 型","battlecruiser2",{gun:3,missile:3,shield:2,engine:1,armor:2});
     addDesign("前庭机库级航母 III 型","carrier3",{hangar:3,shield:1,engine:1,gun:1,repair:1});
+    /* 旧帝国旧式 6 型种子图纸：配装同关卡标准配装，测试版对照验收 */
+    addDesign("旧帝国鱼雷舰·旧式（对照）","eo_torpedo",{gun:1,missile:1,engine:1});
+    addDesign("旧帝国护卫舰·旧式（对照）","eo_frigate",{gun:2,missile:1,armor:1});
+    addDesign("旧帝国驱逐舰·旧式（对照）","eo_destroyer",{gun:2,missile:1,shield:1,armor:1,engine:1});
+    addDesign("旧帝国巡洋舰·旧式（对照）","eo_cruiser",{gun:3,missile:1,shield:2,armor:1,engine:1});
+    addDesign("旧帝国战列巡洋舰·旧式（对照）","eo_battlecruiser",{gun:3,missile:1,shield:2,armor:2,engine:1,hangar:1});
+    addDesign("旧帝国战列舰·旧式（对照）","eo_battleship",{gun:3,missile:1,shield:2,armor:1,engine:1});
   }
   function commission(design,row){
     var ship={id:uid++,designId:design.id,name:design.name,code:nextCode(),hull:design.hull,
