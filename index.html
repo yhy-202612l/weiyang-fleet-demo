@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>未央舰队 Demo</title>
-<meta name="weiyang-build" content="20270102-043545-80d920c5"><!-- weiyang-build:20270102-043545-80d920c5 -->
+<meta name="weiyang-build" content="20270102-045123-02a1f944"><!-- weiyang-build:20270102-045123-02a1f944 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -1221,15 +1221,40 @@ body.battle-immersive-on{overflow:hidden}
   color:var(--ui-text-2);font-weight:900;font-size:13px;min-height:40px;padding:0 13px;
   clip-path:var(--chamfer-sm);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .helm-topbtns button:hover{border-color:var(--ui-cyan-line);color:var(--ui-cyan-hi)}
-.helm-reticle{position:absolute;left:50%;top:46%;width:44px;height:44px;
-  transform:translate(-50%,-50%);opacity:.85}
-.helm-reticle::before,.helm-reticle::after{content:"";position:absolute;background:rgba(159,227,255,.8)}
-.helm-reticle::before{left:50%;top:0;width:2px;height:100%;transform:translateX(-50%);
-  clip-path:polygon(0 0,100% 0,100% 30%,0 30%,0 70%,100% 70%,100% 100%,0 100%)}
-.helm-reticle::after{top:50%;left:0;height:2px;width:100%;transform:translateY(-50%);
-  clip-path:polygon(0 0,30% 0,30% 100%,0 100%,70% 0,100% 0,100% 100%,70% 100%)}
-.helm-reticle i{position:absolute;inset:13px;border:1.5px solid rgba(159,227,255,.75);border-radius:50%}
-.helm-reticle.locked i{border-color:var(--ui-accent)}
+/* LOCK_STAR_V1 中心锁定框（EVE 风角括号+刻度环，克制不遮挡） */
+.helm-reticle{position:absolute;left:50%;top:46%;width:136px;height:136px;
+  transform:translate(-50%,-50%);opacity:.9;pointer-events:none;
+  --lk:rgba(127,216,255,.85);transition:opacity .25s}
+.helm-reticle .lk-c{position:absolute;width:30px;height:30px;border:2px solid var(--lk);
+  transition:all .28s cubic-bezier(.2,.9,.3,1.2)}
+.helm-reticle .lk-tl{left:0;top:0;border-right:0;border-bottom:0}
+.helm-reticle .lk-tr{right:0;top:0;border-left:0;border-bottom:0}
+.helm-reticle .lk-bl{left:0;bottom:0;border-right:0;border-top:0}
+.helm-reticle .lk-br{right:0;bottom:0;border-left:0;border-top:0}
+.helm-reticle .lk-ring{position:absolute;inset:34px;border:1px dashed rgba(127,216,255,.4);
+  border-radius:50%;animation:lkSpin 24s linear infinite}
+.helm-reticle .lk-tick{position:absolute;background:var(--lk)}
+.helm-reticle .lk-tick.t{left:50%;top:8px;width:2px;height:14px;transform:translateX(-50%)}
+.helm-reticle .lk-tick.b{left:50%;bottom:8px;width:2px;height:14px;transform:translateX(-50%)}
+.helm-reticle .lk-tick.l{top:50%;left:8px;height:2px;width:14px;transform:translateY(-50%)}
+.helm-reticle .lk-tick.r{top:50%;right:8px;height:2px;width:14px;transform:translateY(-50%)}
+.helm-reticle .lk-dot{position:absolute;left:50%;top:50%;width:4px;height:4px;border-radius:50%;
+  background:var(--lk);transform:translate(-50%,-50%);box-shadow:0 0 6px var(--lk)}
+.helm-reticle .lk-lab{position:absolute;left:50%;top:calc(100% + 6px);transform:translateX(-50%);
+  font-size:11px;letter-spacing:.18em;color:var(--lk);white-space:nowrap;
+  text-shadow:0 1px 4px rgba(0,0,0,.9);font-weight:700}
+@keyframes lkSpin{to{transform:rotate(360deg)}}
+.helm-reticle.searching{opacity:.55}
+.helm-reticle.searching .lk-c{animation:lkPulse 1.6s ease-in-out infinite}
+@keyframes lkPulse{0%,100%{opacity:.45}50%{opacity:1}}
+.helm-reticle.locked{--lk:rgba(255,176,66,.95);opacity:1}
+.helm-reticle.locked .lk-c{width:24px;height:24px}
+.helm-reticle.locked .lk-tl{left:12px;top:12px}.helm-reticle.locked .lk-tr{right:12px;top:12px}
+.helm-reticle.locked .lk-bl{left:12px;bottom:12px}.helm-reticle.locked .lk-br{right:12px;bottom:12px}
+.helm-reticle.locked .lk-ring{border-color:rgba(255,176,66,.45);animation-duration:9s}
+.helm-reticle.outrange{--lk:rgba(255,110,80,.9)}
+@media (max-width:640px){.helm-reticle{width:104px;height:104px}
+  .helm-reticle .lk-ring{inset:26px}.helm-reticle .lk-lab{font-size:10px}}
 .helm-left{position:absolute;left:max(14px,env(safe-area-inset-left,0px));
   bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
   display:flex;align-items:flex-end;gap:12px;pointer-events:none}
@@ -1500,7 +1525,7 @@ body.battle-immersive-on{overflow:hidden}
               <button type="button" id="helmFsBtn"><svg class="icon" aria-hidden="true"><use href="#icon-expand"/></svg><span id="helmFsLabel">全屏</span></button>
               <button type="button" id="helmExitBtn"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg>退出操控</button>
             </div>
-            <div class="helm-reticle" id="helmReticle"><i></i></div>
+            <div class="helm-reticle searching" id="helmReticle" aria-hidden="true"><span class="lk-c lk-tl"></span><span class="lk-c lk-tr"></span><span class="lk-c lk-bl"></span><span class="lk-c lk-br"></span><span class="lk-ring"></span><span class="lk-tick t"></span><span class="lk-tick b"></span><span class="lk-tick l"></span><span class="lk-tick r"></span><span class="lk-dot"></span><span class="lk-lab" id="helmLockLabel">索敌中</span></div>
             <div class="helm-left">
               <div class="joy" id="helmJoy" role="application" aria-label="虚拟摇杆：左右转向，上下俯仰（上推爬升、下拉俯冲）">
                 <div class="joy-knob" id="helmKnob"></div>
@@ -1555,7 +1580,7 @@ body.battle-immersive-on{overflow:hidden}
   </section>
 </div>
 <div id="toast" role="status"></div>
-<script src="assets/models/asset16.js?v=20270102-043545-80d920c5"></script>
+<script src="assets/models/asset16.js?v=20270102-045123-02a1f944"></script>
 <script>
 "use strict";
 /* ================= 测试模式 =================
@@ -5058,7 +5083,13 @@ function updateHelmHud(dt,force){
     Math.round((u.alt||0)*10)+" m · 俯仰 "+Math.round((u.pitch||0)*57.3)+"°"+
     (Math.abs(u.roll||0)>0.02?" · 滚转 "+Math.round(u.roll*57.3)+"°":"");
   var lock=u.lockTarget&&u.lockTarget.alive?u.lockTarget:null;
-  $("helmReticle").classList.toggle("locked",!!lock);
+  /* LOCK_STAR_V1 锁定框状态：索敌(青脉冲)/已锁定(橙收拢)/射程外(红橙) */
+  var _lk=$("helmReticle"),_ll=$("helmLockLabel");
+  _lk.classList.toggle("locked",!!lock);
+  _lk.classList.toggle("searching",!lock);
+  _lk.classList.toggle("outrange",!!lock&&!gunCanReach(u,lock));
+  if(_ll)_ll.textContent=lock?("LOCKED · "+Math.round(Math.hypot(lock.x-u.x,lock.y-u.y)/MAP_DIV*10)+" m")
+    :(h.autoLock?"索敌中":"未锁定");
   if(lock){
     var distM=Math.round(Math.hypot(lock.x-u.x,lock.y-u.y)/MAP_DIV*10/10)*10;
     $("helmTargetName").textContent=lock.name+" · "+ROW_NAMES[lock.row];
@@ -9106,16 +9137,23 @@ function disposeShipFx(group){
 }
 /* ---------- 通用场景件 ---------- */
 function makeStars(count,radius,size,opacity){
-  var pos=new Float32Array(count*3);
+  /* LOCK_STAR_V1 星空：fog:false 必加——战斗 FogExp2(0.00026) 在星点距离
+     (~24000) 雾化因子≈1，旧版星点/星云被雾全吞，只剩纯色背景 */
+  var pos=new Float32Array(count*3),col=new Float32Array(count*3);
+  var tints=[[0.82,0.90,1],[1,0.95,0.86],[0.65,0.85,1],[1,0.82,0.66]];
   for(var i=0;i<count;i++){
     var th=Math.random()*Math.PI*2,ph=Math.acos(2*Math.random()-1),r=radius*(0.75+Math.random()*0.25);
     pos[i*3]=r*Math.sin(ph)*Math.cos(th);pos[i*3+1]=r*Math.cos(ph)*0.6;pos[i*3+2]=r*Math.sin(ph)*Math.sin(th);
+    var tc=tints[(Math.random()*tints.length)|0],br=0.45+Math.random()*0.55;
+    col[i*3]=tc[0]*br;col[i*3+1]=tc[1]*br;col[i*3+2]=tc[2]*br;
   }
   var geo=new THREE.BufferGeometry();
   geo.setAttribute("position",new THREE.BufferAttribute(pos,3));
-  var mat=new THREE.PointsMaterial({color:0xcfe4f2,size:size,map:GEO3D.dot,transparent:true,
-    opacity:opacity,depthWrite:false,sizeAttenuation:true});
-  return new THREE.Points(geo,mat);
+  geo.setAttribute("color",new THREE.BufferAttribute(col,3));
+  var mat=new THREE.PointsMaterial({size:size,map:GEO3D.dot,transparent:true,vertexColors:true,
+    opacity:opacity,depthWrite:false,sizeAttenuation:true,fog:false});
+  var pts=new THREE.Points(geo,mat);pts.frustumCulled=false;
+  return pts;
 }
 function baseLights(scene,shadow,renderer){
   scene.add(new THREE.HemisphereLight(0xcfe4f2,0x16202a,1.25));
@@ -9326,11 +9364,12 @@ function initBattle3D(){
   battleCamera=new THREE.PerspectiveCamera(45,1.78,0.5,60000); /* 场地×10 后远平面同步放大 */
   battleCamera.position.set(0,165,272);
   baseLights(battleScene,false,battleRenderer);
-  battleScene.add(makeStars(1500,24000,120,0.85));
+  battleScene.add(makeStars(2600,26000,95,0.95)); /* LOCK_STAR_V1 双层星空 */
+  battleScene.add(makeStars(700,23000,190,0.9));
   /* 星云 */
   [[-7600,3600,-13200,0x1d5a74,12600],[8400,1700,-14400,0x6e3a26,10500],[0,-4800,-15200,0x24455e,13500]].forEach(function(n){
     var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:GEO3D.dot,color:n[3],transparent:true,
-      opacity:0.34,blending:THREE.AdditiveBlending,depthWrite:false}));
+      opacity:0.30,blending:THREE.AdditiveBlending,depthWrite:false,fog:false})); /* LOCK_STAR_V1 */
     sp.position.set(n[0],n[1],n[2]);sp.scale.set(n[4],n[4]*0.62,1);
     battleScene.add(sp);
   });
