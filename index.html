@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>未央舰队 Demo</title>
-<meta name="weiyang-build" content="20270102-112828-fe3d20eb"><!-- weiyang-build:20270102-112828-fe3d20eb -->
+<meta name="weiyang-build" content="20270102-113333-6c76c83d"><!-- weiyang-build:20270102-113333-6c76c83d -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -1612,7 +1612,7 @@ body.battle-immersive-on{overflow:hidden}
   </section>
 </div>
 <div id="toast" role="status"></div>
-<script src="assets/models/asset16.js?v=20270102-112828-fe3d20eb"></script>
+<script src="assets/models/asset16.js?v=20270102-113333-6c76c83d"></script>
 <script>
 "use strict";
 /* ================= 测试模式 =================
@@ -9829,7 +9829,9 @@ function buildShip3DInner(hull,modules,enemy,context){
   }
   function mountShieldPiece(key,len,wid,hei,x,z,color,yBase){
     var placed=placeDeck(x,z,len,wid,0);
-    if(yBase===undefined&&placed.d.frac<0.44)return null;
+    /* SHIELD_PLACEHOLDER_V1 不再因甲板覆盖率低拒装发生器件
+       （航母穹顶曾因此整件缺失）；placeDeck 已向中线搜索，
+       落差由 skirt3D 基座桥接 */
     var embed=Math.min(0.14,Math.max(0.04,hei*0.14));
     var baseY=yBase!==undefined?yBase:placed.d.hSeat-embed;
     if(yBase===undefined)skirt3D(pal,attach,placed.x,placed.z,len,wid,placed.d);
@@ -9844,8 +9846,10 @@ function buildShip3DInner(hull,modules,enemy,context){
     return {x:placed.x,y:baseY,z:placed.z};
   }
   function mountShieldFin(finLen,finW,finH,x,zc,color){
-    var d=deckFP(x,zc,finLen,finW);
-    if(d.frac<0.35)return null;
+    /* SHIELD_PLACEHOLDER_V1 鳍阵改落点搜索（向中线收分）必装，
+       不再因 frac<0.35 静默缺鳍（巡洋/航母曾整组缺失） */
+    var placed=placeDeck(x,zc,finLen,finW,Math.abs(zc)*0.4);
+    var d=placed.d; x=placed.x; zc=placed.z;
     var fy=d.hSeat-0.06;
     skirt3D(pal,attach,x,zc,finLen,finW,d);
     var opts={mirror:zc<0};
