@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>未央舰队 Demo</title>
-<meta name="weiyang-build" content="20270102-110409-178b60f2"><!-- weiyang-build:20270102-110409-178b60f2 -->
+<meta name="weiyang-build" content="20270102-110822-9c99c28a"><!-- weiyang-build:20270102-110822-9c99c28a -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -1259,6 +1259,22 @@ body.battle-immersive-on{overflow:hidden}
 .helm-reticle.outrange .lk-lab{color:#ff9d8a}
 @media (max-width:640px){.helm-reticle{width:196px;height:127px}
   .helm-reticle .lk-lab{font-size:10px}}
+/* RETICLE_DESKTOP18 电脑版瞄准框整体1.8倍(244x158->439.2x284.4,标签/收拢位移同步);
+   宽屏默认放大,pointer:coarse(手机含横屏)回退原尺寸;锁定半径由offsetWidth派生自动同步 */
+@media (min-width:641px){
+  .helm-reticle{width:439.2px;height:284.4px}
+  .helm-reticle .lk-lab{font-size:19.8px;top:calc(100% + 7.2px)}
+  .helm-reticle.acquiring .lk-outer.l{transform:translateX(calc(var(--acq,0)*10.8px))}
+  .helm-reticle.acquiring .lk-outer.r{transform:translateX(calc(var(--acq,0)*-10.8px))}
+  .helm-reticle.locked .lk-outer.l{transform:translateX(10.8px)}
+  .helm-reticle.locked .lk-outer.r{transform:translateX(-10.8px)}}
+@media (pointer:coarse) and (min-width:641px){
+  .helm-reticle{width:244px;height:158px}
+  .helm-reticle .lk-lab{font-size:11px;top:calc(100% + 4px)}
+  .helm-reticle.acquiring .lk-outer.l{transform:translateX(calc(var(--acq,0)*6px))}
+  .helm-reticle.acquiring .lk-outer.r{transform:translateX(calc(var(--acq,0)*-6px))}
+  .helm-reticle.locked .lk-outer.l{transform:translateX(6px)}
+  .helm-reticle.locked .lk-outer.r{transform:translateX(-6px)}}
 /* HELM_LOCK2 目标框：选择中白色小方框框住敌舰中心，锁定后旋转为橙色菱形 */
 .helm-tbox{position:absolute;left:0;top:0;width:36px;height:36px;margin:-18px 0 0 -18px;
   border:2px solid rgba(255,255,255,.95);box-sizing:border-box;pointer-events:none;
@@ -1595,7 +1611,7 @@ body.battle-immersive-on{overflow:hidden}
   </section>
 </div>
 <div id="toast" role="status"></div>
-<script src="assets/models/asset16.js?v=20270102-110409-178b60f2"></script>
+<script src="assets/models/asset16.js?v=20270102-110822-9c99c28a"></script>
 <script>
 "use strict";
 /* ================= 测试模式 =================
