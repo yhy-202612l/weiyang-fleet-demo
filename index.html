@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>未央舰队 Demo</title>
-<meta name="weiyang-build" content="20270102-041820-26a47cd9"><!-- weiyang-build:20270102-041820-26a47cd9 -->
+<meta name="weiyang-build" content="20270102-043545-80d920c5"><!-- weiyang-build:20270102-043545-80d920c5 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -1555,7 +1555,7 @@ body.battle-immersive-on{overflow:hidden}
   </section>
 </div>
 <div id="toast" role="status"></div>
-<script src="assets/models/asset16.js?v=20270102-041820-26a47cd9"></script>
+<script src="assets/models/asset16.js?v=20270102-043545-80d920c5"></script>
 <script>
 "use strict";
 /* ================= 测试模式 =================
@@ -4161,7 +4161,7 @@ function fireProjectile(u,target,kind,dmg){
     altCur:hplan?hplan.alt:(u.alt||0),returnCruise:0,
     orbitA:Math.random()*Math.PI*2,orbitDir:Math.random()<0.5?-1:1,
     atkT:0,laserCd:0.10,pulses:0,squad:squadN,
-    droneScale:hplan?(hplan.tier===20?0.6:1.15):1,
+    droneTierScale:hplan?hplan.tier/50:1, /* DRONE_DETAIL_V1 缩放 0.4/1; 下行 droneTier 米数保留 */
     door:hplan?hplan.door:null,doors:hplan?hplan.doors:null,
     droneTier:hplan?hplan.tier:50,LdLocal:hplan?hplan.Ld:0,
     launchT:0,launchDur:hplan?(hplan.tier===20?0.75:1.0):0,
@@ -4176,6 +4176,16 @@ function fireProjectile(u,target,kind,dmg){
    期望速度 = 母舰速度（含转向时对接点的旋转分量）+ 接近分量：远段
    高速巡航（场地 ×10 后往返加速），近段接近分量随距离衰减、减速
    对接；母舰机动时无人机同步匹配其速度，不追尾、不绕圈。 */
+/* DRONE_DETAIL_V1 尺寸分档 (与 HANGAR_LAUNCH_V1 hangarDroneTier
+   对齐): 母舰 len<=350 (护航80/护卫150/驱逐350 及 f 同级) 无人机
+   轴长 20 米=2 world; len>350 (巡洋800/战巡/航母/工业750/战列)
+   50 米=5 world。几何按 5 world 建模, 小档 x0.4。p.droneTier 米数
+   语义 (20/50) 保留给机库, 缩放另名 p.droneTierScale=droneTier/50。
+   待命 (库内) 与出击/launch/dock 同档, 全程恒定不随镜头缩放。 */
+function droneTierScaleForLen(len){return len<=350?0.4:1}
+function droneTierScaleOf(p){return p.droneTierScale
+  ||(p.droneTier?p.droneTier/50:1)}
+var DRONE_MUZZLE={x:2.15,y:-0.62,z:0}; /* 炮口本地坐标 (z=0 居中) */
 function droneDockPoint(p){
   var u=p.source;
   if(p.door){ /* HANGAR_LAUNCH_V1 本门外接近点（门面外 1.2 机长、门心高） */
@@ -4257,8 +4267,11 @@ function updateDroneProjectile(p,dt){
           var hitA=p.orbitA+2.4+p.pulses*1.7;
           var hx=tg.x+Math.cos(hitA)*hullDef(tg.hull).len*0.028;
           var hy=tg.y+Math.sin(hitA)*hullDef(tg.hull).len*0.016;
+          var mAng=Math.atan2(tg.y-p.y,tg.x-p.x),mTier=droneTierScaleOf(p);
           state.battle.beams.push({kind:"laser",side:p.side,
-            x1:p.x,y1:p.y,x2:hx,y2:hy,alt1:p.altCur,alt2:(tg.alt||0)+8,
+            x1:p.x+Math.cos(mAng)*DRONE_MUZZLE.x*MAP_DIV*mTier,
+            y1:p.y+Math.sin(mAng)*DRONE_MUZZLE.x*MAP_DIV*mTier,
+            x2:hx,y2:hy,alt1:p.altCur+DRONE_MUZZLE.y*mTier,alt2:(tg.alt||0)+8,
             life:0.16,maxLife:0.16,fromRef:p,toRef:tg,hitDx:hx-tg.x,hitDy:hy-tg.y});
           dealDamage(tg,p.dmg/4,p.source,p.kind,p.altCtl);
           if(!tg.alive){startDroneReturn(p);return true}
@@ -4488,8 +4501,13 @@ function updateBattle(dt){
   mfxUpdateParticles(b,dt);
   b.floaters=b.floaters.filter(function(f){f.life-=dt;f.y-=34*dt;return f.life>0});
   b.beams=b.beams.filter(function(x){x.life-=dt;
-    if(x.kind==="laser"&&x.fromRef&&x.toRef){x.x1=x.fromRef.x;x.y1=x.fromRef.y;
-      x.alt1=x.fromRef.altCur;x.x2=x.toRef.x+(x.hitDx||0);x.y2=x.toRef.y+(x.hitDy||0);
+    if(x.kind==="laser"&&x.fromRef&&x.toRef){
+      var bAng=Math.atan2(x.toRef.y-x.fromRef.y,x.toRef.x-x.fromRef.x);
+      var bTier=droneTierScaleOf(x.fromRef);
+      x.x1=x.fromRef.x+Math.cos(bAng)*DRONE_MUZZLE.x*MAP_DIV*bTier;
+      x.y1=x.fromRef.y+Math.sin(bAng)*DRONE_MUZZLE.x*MAP_DIV*bTier;
+      x.alt1=x.fromRef.altCur+DRONE_MUZZLE.y*bTier;
+      x.x2=x.toRef.x+(x.hitDx||0);x.y2=x.toRef.y+(x.hitDy||0);
       x.alt2=(x.toRef.alt||0)+8}
     return x.life>0});
   if(!aliveUnits("enemy").length)finishBattle(true);
@@ -5832,6 +5850,44 @@ function endDrag(commit){
 })();
 
 
+/* DRONE_DETAIL_V1 2D 无人机精细多边形 (出击编队, 待命在库内不绘):
+   后宽肩双舱/细颈钝首/甲板台地/
+   横断肋/传感头/机腹炮塔+炮管/识别色段/喷口辉光。坐标轴长 26 (机首
+   +x), ds 为档位缩放 (50 米档 1, 20 米档 0.4); 调用方负责平移/旋转。 */
+function drawDrone2D(ctx,enemy,ds){
+  ctx.save();ctx.scale(ds,ds);
+  var hull=enemy?"#9a7a66":"#c9d6df",mech=enemy?"#4c423f":"#5b7183",
+      dark=enemy?"#33261f":"#2c3a46",acc=enemy?"#ff7a26":"#2fb9ff",
+      glow=enemy?"#ff8a4d":"#7fd8ff";
+  function poly(pts,fill){ctx.fillStyle=fill;ctx.beginPath();
+    ctx.moveTo(pts[0][0],pts[0][1]);
+    for(var i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);
+    ctx.closePath();ctx.fill()}
+  [-1,1].forEach(function(sg){ /* 双引擎舱: 后宽肩, 前端阶梯收分 */
+    poly([[-12.6,sg*3.1],[-2.2,sg*3.1],[0.4,sg*4.6],[-0.6,sg*7.4],
+          [-10.8,sg*7.4],[-12.9,sg*5.6]],mech);
+    poly([[-10.6,sg*7.0],[-1.6,sg*7.0],[-0.9,sg*5.9],[-10.2,sg*5.9]],hull);
+    ctx.fillStyle=acc;ctx.fillRect(-8.6,sg>0?6.55:-7.15,4.6,0.6); /* 识别色段 */
+    ctx.fillStyle=dark;ctx.fillRect(-13.1,sg>0?4.1:-6.5,0.9,2.4); /* 喷口 */
+    ctx.fillStyle=glow;ctx.beginPath();
+    ctx.arc(-13.4,sg*5.3,1.35,0,7);ctx.fill(); /* 尾焰辉光 */
+  });
+  poly([[13,1.7],[8.5,2.5],[2.2,2.9],[-2.6,3.3],[-11.6,2.9],[-12.8,0],
+        [-11.6,-2.9],[-2.6,-3.3],[2.2,-2.9],[8.5,-2.5],[13,-1.7]],hull);
+  poly([[-11,2.1],[0.2,2.1],[0.2,-2.1],[-11,-2.1]],mech); /* 后甲板台地 */
+  poly([[0.2,1.5],[6.5,1.5],[6.5,-1.5],[0.2,-1.5]],dark); /* 颈甲板 */
+  ctx.strokeStyle=dark;ctx.lineWidth=1.0; /* 横断肋 */
+  [7.2,1.2,-4.6,-9.4].forEach(function(rx){
+    ctx.beginPath();ctx.moveTo(rx,-2.9);ctx.lineTo(rx,2.9);ctx.stroke()});
+  ctx.fillStyle=mech;ctx.beginPath();ctx.arc(6.6,0,2.15,0,7);ctx.fill();
+  ctx.fillStyle=glow;ctx.beginPath();ctx.arc(7.3,0,1.05,0,7);ctx.fill();
+  poly([[9.6,1.7],[9.6,-1.7],[4.2,-1.7],[4.2,1.7]],dark); /* 炮塔 */
+  ctx.strokeStyle=dark;ctx.lineWidth=1.7; /* 炮管 z=0 居中 */
+  ctx.beginPath();ctx.moveTo(8.6,0);ctx.lineTo(11.4,0);ctx.stroke();
+  ctx.fillStyle=glow;ctx.beginPath();ctx.arc(11.5,0,0.95,0,7);ctx.fill();
+  ctx.beginPath();ctx.arc(12.7,0,0.85,0,7);ctx.fill(); /* 机首传感窗 */
+  ctx.restore();
+}
 function drawBattle(now){
   var cv=$("battleCanvas"),ctx=cv.getContext("2d");
   var g=ctx.createLinearGradient(0,0,0,BH);
@@ -5943,22 +5999,15 @@ function drawBattle(now){
       /* 2D 无人机编队小模型：切角机身+双侧舱+尾焰点，朝速度/目标 */
       var da=p.phase==="attack"?Math.atan2(p.target.y-p.y,p.target.x-p.x)
         :Math.atan2(p.vy,p.vx);
-      var sq=p.squad||1,ds=(p.droneScale||1)*1.15;
+      var sq=p.squad||1,ds=droneTierScaleOf(p); /* DRONE_DETAIL_V1 0.4/1 同档 */
       if(p.phase==="return")ctx.globalAlpha=0.75;
       else if(p.phase==="launch")ctx.globalAlpha=0.25+0.75*Math.min(1,(p.launchT||0)/(p.launchDur||0.85));
       else if(p.phase==="dock")ctx.globalAlpha=Math.max(0.1,1-(p.dockT||0)/(p.dockDur||0.65));
       for(var dqi=0;dqi<sq;dqi++){
-        var offx=dqi===0?0:-16,offy=dqi===0?0:(dqi===1?-13:13);
+        var offx=dqi===0?0:-21.8,offy=dqi===0?0:(dqi===1?-17.7:17.7);
         ctx.save();ctx.translate(p.x,p.y);ctx.rotate(da);
-        ctx.translate(offx*ds,offy*ds);ctx.scale(ds,ds);
-        ctx.fillStyle=p.side==="player"?"#c9d6df":"#8a6a58";
-        ctx.beginPath();ctx.moveTo(11,0);ctx.lineTo(4,-3.4);ctx.lineTo(-7,-3.4);
-        ctx.lineTo(-9,0);ctx.lineTo(-7,3.4);ctx.lineTo(4,3.4);ctx.closePath();ctx.fill();
-        ctx.fillStyle=p.side==="player"?"#5b7183":"#4c423f";
-        ctx.fillRect(-6,-7.5,9,3);ctx.fillRect(-6,4.5,9,3);
-        ctx.fillStyle=p.side==="player"?"#7fd8ff":"#ff8a4d";
-        ctx.beginPath();ctx.arc(8,0,1.9,0,7);ctx.fill();
-        ctx.beginPath();ctx.arc(-9.5,-6,1.7,0,7);ctx.arc(-9.5,6,1.7,0,7);ctx.fill();
+        ctx.translate(offx*ds,offy*ds);
+        drawDrone2D(ctx,p.side!=="player",ds);
         ctx.restore();
       }
       ctx.globalAlpha=1;
@@ -9354,43 +9403,504 @@ function buildPools3D(){
   var droneMatEnemy=new THREE.MeshBasicMaterial({color:0xff8a4d,blending:THREE.AdditiveBlending,
     transparent:true,opacity:0.95,depthWrite:false});
   battlePools.droneMats={player:droneMat,enemy:droneMatEnemy}; /* 激光/辉光敌我分色 */
-  /* DRONE_LASER_V1 建模无人机：切角机身+双引擎舱+脊背传感舱+
-     机腹激光炮塔+尾焰辉光，共享几何/材质，敌我靠材质切换。
-     每池槽 = 一支编队（3 机楔形），可见机数按 squad。 */
-  function makeDroneCraft(){
-    var g=new THREE.Group(),parts=[];
-    function part(geo,role,sx,sy,sz,x,y,z,rz){
-      var m=new THREE.Mesh(geo,MAT3D.ally.hull);
-      m.scale.set(sx,sy,sz);m.position.set(x,y,z);
-      if(rz)m.rotation.z=rz;m.userData.role=role;g.add(m);parts.push(m);return m;
+  /* DRONE_DETAIL_V1 精细化无人机: 核心筒+后宽肩陡台阶细颈钝首+甲板带
+     台地+横断肋+侧机械层+双引擎舱横桥+轴对称喷口钟口/辉光盘+传感头+
+     机腹激光炮塔(硬点环/collar/双颊支架/居中发射器, 炮管 z=0)+RCS+
+     装甲分片+识别色段+功能光点。几何按轴长 5 world (50 米) 建模,
+     小档母舰整体 x0.4 (20 米); f 系同几何换色+厚颊甲件 (cheek 仅
+     敌方可见)。按 role 手写非索引几何变换合并: hull/mech/dark/
+     accent/glow/cheek 6 网格 + 2 辉光 Sprite, 单机 <=8 draw call,
+     共享几何/材质。每池槽 = 一支编队 (3 机楔形), 可见机数按 squad。
+     (修旧 part() 喷口/炮管少一维参数的错位: 整段重建。) */
+  var DRONE_TILE=0.9; /* 一张程序化贴图 tile 覆盖 0.9 world = 9 米 */
+  function dBuilder(){return {pos:[],nor:[],uv:[],parts:0}}
+  /* 真盒式投影 UV: 按面法线主轴取另外两轴的机体坐标 / TILE。
+     恒定密度、各向同性 (不拉伸); 同平面扇形三角共享同一投影,
+     面板线平面连续 (无中心放射星芒); 相邻面在棱边换轴成接缝,
+     与硬表面分片读感一致。纹理 RepeatWrapping 平铺。 */
+  function dBoxUV(p,nx,ny,nz){
+    var ax=Math.abs(nx),ay=Math.abs(ny),az=Math.abs(nz);
+    if(ay>=ax&&ay>=az)return [p[0]/DRONE_TILE,p[2]/DRONE_TILE];
+    if(ax>=az)return [p[2]/DRONE_TILE,p[1]/DRONE_TILE];
+    return [p[0]/DRONE_TILE,p[1]/DRONE_TILE];
+  }
+  function dTri(B,a,b,c){
+    var ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
+    var vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+    var nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+    var nl=Math.hypot(nx,ny,nz)||1;nx/=nl;ny/=nl;nz/=nl;
+    [a,b,c].forEach(function(p){B.pos.push(p[0],p[1],p[2]);
+      B.nor.push(nx,ny,nz);
+      var uv=dBoxUV(p,nx,ny,nz);B.uv.push(uv[0],uv[1])});
+  }
+  function dQuad(B,a,b,c,d){dTri(B,a,b,c);dTri(B,a,c,d)}
+  function dFan(B,center,pts,flip){ /* 端盖/辉光盘: 扇形三角, 盒式 UV */
+    for(var i=0;i<pts.length;i++){
+      var p=pts[i],q=pts[(i+1)%pts.length];
+      if(flip)dTri(B,center,q,p);else dTri(B,center,p,q);
     }
-    part(GEO3D.box,"hull",7.2,1.7,2.7,0,0,0);              /* 主机身 */
-    part(GEO3D.cone,"hull",2.5,3.6,2.5,5.2,0,0,-Math.PI/2);/* 切角机首 */
-    part(GEO3D.box,"mech",4.6,1.0,1.5,-0.4,1.25,0);        /* 脊背传感舱 */
-    part(GEO3D.box,"accent",2.2,0.5,2.9,1.8,0.95,0);       /* 识别色带 */
-    part(GEO3D.box,"mech",5.4,1.35,1.55,-0.8,0,2.75);      /* 双引擎舱 */
-    part(GEO3D.box,"mech",5.4,1.35,1.55,-0.8,0,-2.75);
-    part(GEO3D.cyl,"dark",1.15,1.6,-3.9,0,2.75,Math.PI/2); /* 喷口 */
-    part(GEO3D.cyl,"dark",1.15,1.6,-3.9,0,-2.75,Math.PI/2);
-    part(GEO3D.box,"mech",1.7,1.1,1.7,3.4,-1.25,0);        /* 机腹激光炮塔 */
-    part(GEO3D.cyl,"glow",0.42,2.4,4.9,-1.25,0,Math.PI/2); /* 激光炮管 */
-    var sensor=new THREE.Mesh(GEO3D.sphere,droneMat);
-    sensor.scale.setScalar(0.62);sensor.position.set(2.6,1.55,0);
-    sensor.userData.role="glow";g.add(sensor);parts.push(sensor);
-    [-2.75,2.75].forEach(function(pz){
-      var gl=new THREE.Sprite(new THREE.SpriteMaterial({map:GEO3D.dot,
-        color:0x7fd8ff,transparent:true,opacity:0.9,
-        blending:THREE.AdditiveBlending,depthWrite:false}));
-      gl.scale.set(3.4,3.4,1);gl.position.set(-5.0,0,pz);
-      gl.userData.role="glowSprite";g.add(gl);parts.push(gl);
+  }
+  function dBox(B,cx,cy,cz,sx,sy,sz){
+    B.parts++;
+    var x0=cx-sx/2,x1=cx+sx/2,y0=cy-sy/2,y1=cy+sy/2,z0=cz-sz/2,z1=cz+sz/2;
+    dQuad(B,[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]); /* 顶 */
+    dQuad(B,[x0,y0,z1],[x1,y0,z1],[x1,y0,z0],[x0,y0,z0]); /* 底 */
+    dQuad(B,[x1,y0,z0],[x1,y0,z1],[x1,y1,z1],[x1,y1,z0]); /* 首 */
+    dQuad(B,[x0,y0,z1],[x0,y0,z0],[x0,y1,z0],[x0,y1,z1]); /* 尾 */
+    dQuad(B,[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]); /* 右舷 */
+    dQuad(B,[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]); /* 左舷 */
+  }
+  function dMerge(B,T){ /* 把临时 builder 变换后并入 (旋转件) */
+    for(var i=0;i<T.pos.length;i++){B.pos.push(T.pos[i]);B.nor.push(T.nor[i])}
+    for(var j=0;j<T.uv.length;j++)B.uv.push(T.uv[j]);
+    B.parts+=T.parts;
+  }
+  function dBoxRot(B,cx,cy,cz,sx,sy,sz,rx,ry,rz){
+    var T=dBuilder();dBox(T,0,0,0,sx,sy,sz);
+    var cxr=Math.cos(rx||0),sxr=Math.sin(rx||0),cyr=Math.cos(ry||0),
+        syr=Math.sin(ry||0),czr=Math.cos(rz||0),szr=Math.sin(rz||0);
+    function rot(p){var x=p[0],y=p[1],z=p[2],t;
+      t=y*cxr-z*sxr;z=y*sxr+z*cxr;y=t;
+      t=x*cyr+z*syr;z=-x*syr+z*cyr;x=t;
+      t=x*czr-y*szr;y=x*szr+y*czr;x=t;return [x,y,z]}
+    for(var i=0;i<T.pos.length;i+=3){
+      var p=rot([T.pos[i],T.pos[i+1],T.pos[i+2]]);
+      T.pos[i]=p[0]+cx;T.pos[i+1]=p[1]+cy;T.pos[i+2]=p[2]+cz;
+      var n=rot([T.nor[i],T.nor[i+1],T.nor[i+2]]);
+      T.nor[i]=n[0];T.nor[i+1]=n[1];T.nor[i+2]=n[2];
+    }
+    dMerge(B,T);
+  }
+  /* 平面切角板 (甲板带台地): XZ 八角轮廓沿 Y 挤出, ch 为切角量 */
+  function dPlate(B,cx,cy,cz,sx,sy,sz,ch){
+    B.parts++;
+    var hx=sx/2,hz=sz/2,y0=cy-sy/2,y1=cy+sy/2;
+    var ring=[[hx-ch,hz],[hx,hz-ch],[hx,-(hz-ch)],[hx-ch,-hz],
+              [-(hx-ch),-hz],[-hx,-(hz-ch)],[-hx,hz-ch],[-(hx-ch),hz]];
+    var top=ring.map(function(p){return [cx+p[0],y1,cz+p[1]]});
+    var bot=ring.map(function(p){return [cx+p[0],y0,cz+p[1]]});
+    dFan(B,[cx,y1,cz],top,false);dFan(B,[cx,y0,cz],bot,true);
+    for(var i=0;i<8;i++){var j=(i+1)%8;
+      dQuad(B,bot[i],bot[j],top[j],top[i])}
+  }
+  function dRingYZ(cy,cz,ry,rz,c){ /* 八角截面环点 (y,z), c=切角比例 */
+    return [[ry,rz*(1-c)],[ry*(1-c),rz],[-ry*(1-c),rz],[-ry,rz*(1-c)],
+            [-ry,-rz*(1-c)],[-ry*(1-c),-rz],[ry*(1-c),-rz],[ry,-rz*(1-c)]]
+      .map(function(p){return [cy+p[0],cz+p[1]]});
+  }
+  /* 沿 X 放样: stations=[x,cy,cz,ry,rz,chamfer], 核心筒/引擎舱/细颈 */
+  function dLoftX(B,stations,cap0,cap1){
+    B.parts++;
+    var rings=stations.map(function(st){
+      return dRingYZ(st[1],st[2],st[3],st[4],st[5])
+        .map(function(p){return [st[0],p[0],p[1]]});
+    });
+    for(var s=0;s<rings.length-1;s++)
+      for(var i=0;i<8;i++){var j=(i+1)%8;
+        dQuad(B,rings[s][i],rings[s][j],rings[s+1][j],rings[s+1][i])}
+    var a=stations[0],b=stations[stations.length-1];
+    if(cap0)dFan(B,[a[0],a[1],a[2]],rings[0],true);
+    if(cap1)dFan(B,[b[0],b[1],b[2]],rings[rings.length-1],false);
+  }
+  /* 绕 X 回转体: profile=[[x,r]...], 喷口钟口/炮管/管线; flip=内壁 */
+  function dLatheX(B,profile,cy,cz,seg,flip){
+    B.parts++;
+    var rings=profile.map(function(pr){
+      var pts=[];
+      for(var i=0;i<seg;i++){var a=i/seg*Math.PI*2;
+        pts.push([pr[0],cy+Math.cos(a)*pr[1],cz+Math.sin(a)*pr[1]])}
+      return pts;
+    });
+    for(var s=0;s<rings.length-1;s++)
+      for(var i=0;i<seg;i++){var j=(i+1)%seg;
+        if(flip)dQuad(B,rings[s][j],rings[s][i],rings[s+1][i],rings[s+1][j]);
+        else dQuad(B,rings[s][i],rings[s][j],rings[s+1][j],rings[s+1][i])}
+  }
+  function dDiscX(B,x,cy,cz,r,seg,flip){ /* 辉光盘/镜面, 轴对称 */
+    B.parts++;
+    var pts=[];
+    for(var i=0;i<seg;i++){var a=i/seg*Math.PI*2;
+      pts.push([x,cy+Math.cos(a)*r,cz+Math.sin(a)*r])}
+    dFan(B,[x,cy,cz],pts,flip);
+  }
+  /* 绕 Y 回转体: profile=[[y,r]...], 炮塔硬点环/collar/传感穹顶 */
+  function dLatheY(B,profile,cx,cz,seg,flip){
+    B.parts++;
+    var rings=profile.map(function(pr){
+      var pts=[];
+      for(var i=0;i<seg;i++){var a=i/seg*Math.PI*2;
+        pts.push([cx+Math.cos(a)*pr[1],pr[0],cz+Math.sin(a)*pr[1]])}
+      return pts;
+    });
+    for(var s=0;s<rings.length-1;s++)
+      for(var i=0;i<seg;i++){var j=(i+1)%seg;
+        if(flip)dQuad(B,rings[s][j],rings[s][i],rings[s+1][i],rings[s+1][j]);
+        else dQuad(B,rings[s][i],rings[s][j],rings[s+1][j],rings[s+1][i])}
+  }
+  function dCylZ(B,cx,cy,cz,r,len,seg){ /* 耳轴轴盖, 轴线沿 Z */
+    B.parts++;
+    var rings=[cz-len/2,cz+len/2].map(function(z){
+      var pts=[];
+      for(var i=0;i<seg;i++){var a=i/seg*Math.PI*2;
+        pts.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r,z])}
+      return pts;
+    });
+    for(var i=0;i<seg;i++){var j=(i+1)%seg;
+      dQuad(B,rings[0][i],rings[0][j],rings[1][j],rings[1][i])}
+    dFan(B,[cx,cy,cz-len/2],rings[0],true);
+    dFan(B,[cx,cy,cz+len/2],rings[1],false);
+  }
+
+  /* ---- 部件表 (world 单位, 1=10 米; +X 机首, 原点核心筒轴线) ---- */
+  var RB={hull:dBuilder(),mech:dBuilder(),dark:dBuilder(),
+          accent:dBuilder(),glow:dBuilder(),cheek:dBuilder()};
+  /* 核心筒纵贯 + 钝首筒端 (后宽肩前细颈的筒体主线) */
+  dLoftX(RB.hull,[[-2.05,0,0,0.34,0.32,0.45],[2.28,0,0,0.36,0.34,0.45],
+                  [2.5,0,0,0.22,0.26,0.4]],true,true);
+  [1.4,0.2,-0.9,-1.9].forEach(function(rx){ /* 横断肋 */
+    dLoftX(RB.mech,[[rx-0.045,0,0,0.405,0.385,0.45],
+                    [rx+0.045,0,0,0.405,0.385,0.45]],false,false);
+  });
+  dLoftX(RB.mech,[[-0.42,0,0,0.43,0.41,0.45],[-0.02,0,0,0.43,0.41,0.45]],
+    false,false); /* 曲率环带 */
+  for(var gi=0;gi<6;gi++){var ga=gi/6*Math.PI*2; /* 环带功能光点 */
+    dBox(RB.glow,-0.22,Math.cos(ga)*0.43,Math.sin(ga)*0.41,0.07,0.07,0.07)}
+  /* 甲板带三级台地: 后高前跌, 级间陡台阶 */
+  dPlate(RB.hull,-0.9,0.45,0,2.2,0.14,2.36,0.28);
+  dPlate(RB.hull,0.6,0.34,0,0.8,0.12,1.24,0.2);
+  dPlate(RB.hull,1.5,0.27,0,1.0,0.10,0.92,0.16);
+  [-1.25,-0.45].forEach(function(gx){ /* 甲板真沟槽 */
+    dBox(RB.dark,gx,0.522,0,0.035,0.012,2.05)});
+  dBox(RB.dark,-1.58,0.525,0,0.62,0.015,0.82); /* 散热格栅底 */
+  for(var fi=0;fi<5;fi++)dBox(RB.mech,-1.82+fi*0.12,0.545,0,0.035,0.045,0.78);
+  dBox(RB.mech,-0.2,-0.42,0,1.7,0.12,0.3); /* 机腹龙骨 */
+  dLatheY(RB.dark,[[-0.5,0.15],[-0.4,0.17]],-1.2,0,10,false); /* 对接硬点 */
+  [-0.14,0,0.14].forEach(function(dz){
+    dBox(RB.glow,-1.2,-0.51,dz,0.05,0.02,0.05)}); /* 对接导引光 */
+  [-1,1].forEach(function(s){
+    var zc=s*0.98;
+    dBox(RB.mech,-0.9,0.53,s*1.13,2.05,0.07,0.09); /* 甲板边压条 */
+    [[-1.55,0.62],[-0.72,0.5],[0.02,0.34]].forEach(function(seg){
+      dBox(RB.accent,seg[0],0.53,s*1.185,seg[1],0.09,0.025)}); /* 识别色段 */
+    [-1.82,0.08].forEach(function(lx){
+      dBox(RB.glow,lx,0.53,s*1.19,0.07,0.05,0.03)}); /* 甲板边光点 */
+    dBox(RB.mech,-0.35,0.545,s*0.85,0.16,0.05,0.16); /* 系留硬点 */
+    dBox(RB.dark,-0.35,0.575,s*0.85,0.08,0.02,0.08);
+    /* 侧机械层: 内凹暗层 + 纵向管线束 + 卡箍 + 歧管 */
+    dBox(RB.dark,-0.9,0.02,s*0.50,1.9,0.58,0.06);
+    [0.20,-0.14].forEach(function(py){
+      dLatheX(RB.mech,[[-1.85,0.055],[0.05,0.055]],py,s*0.60,8,false);
+      [-1.5,-0.9,-0.3].forEach(function(px){
+        dBox(RB.dark,px,py,s*0.60,0.06,0.16,0.16)});
+    });
+    dBox(RB.mech,-0.15,-0.02,s*0.60,0.3,0.42,0.22);
+    dBox(RB.dark,-0.15,0.24,s*0.60,0.12,0.1,0.12);
+    /* 双引擎舱: 前端阶梯收分, 后段宽肩, 尾部内收 */
+    dLoftX(RB.hull,[[0.12,0,zc,0.30,0.31,0.42],[-0.32,0,zc,0.45,0.47,0.42],
+                    [-1.98,0,zc,0.45,0.47,0.42],[-2.30,0,zc,0.37,0.39,0.42]],
+      true,true);
+    dLoftX(RB.mech,[[0.14,0,zc,0.32,0.33,0.42],[0.02,0,zc,0.34,0.35,0.42]],
+      false,false); /* 舱前环 */
+    [-0.65,-1.7].forEach(function(bx){ /* 横桥连接核心筒与引擎舱 */
+      dBox(RB.mech,bx,0,s*0.63,0.30,0.34,0.74);
+      dBox(RB.hull,bx,0.24,s*0.63,0.36,0.08,0.8);
+    });
+    [-0.72,-1.38,-1.96].forEach(function(ax){ /* 舱外分片装甲 */
+      dBox(RB.hull,ax,0,s*1.445,0.56,0.52,0.05)});
+    dBox(RB.hull,-1.35,0.465,zc,1.5,0.05,0.72); /* 舱顶甲 */
+    dBox(RB.accent,-1.35,0.30,s*1.475,1.7,0.07,0.02); /* 舱侧识别带 */
+    /* 喷口: 轴对称钟口 (12 段切面) + 暗内壁 + 辉光盘 + 中心锥 */
+    dLatheX(RB.mech,[[-2.26,0.36],[-2.38,0.36]],0,zc,12,false);
+    dLatheX(RB.mech,[[-2.36,0.345],[-2.45,0.35],[-2.5,0.32]],0,zc,12,false);
+    dLatheX(RB.dark,[[-2.5,0.295],[-2.43,0.23],[-2.37,0.155]],0,zc,12,true);
+    dDiscX(RB.glow,-2.405,0,zc,0.14,12,true);
+    dLatheX(RB.dark,[[-2.36,0.065],[-2.47,0.008]],0,zc,8,false);
+    [[0.44,0],[-0.44,0],[0,0.44],[0,-0.44]].forEach(function(off){
+      dBox(RB.mech,-2.32,off[0],zc+off[1],0.12,0.13,0.13); /* 喷口 RCS */
+      dBox(RB.dark,-2.40,off[0],zc+off[1],0.05,0.07,0.07);
+    });
+    [0.50,-0.50].forEach(function(ry){
+      dBox(RB.mech,-2.05,ry,zc,0.22,0.10,0.22)}); /* 尾部 RCS */
+    /* f 系厚颊甲 (同几何换色 + 颊甲件, 仅敌方可见) */
+    dBoxRot(RB.cheek,-0.12,0,s*1.30,0.78,0.66,0.10,0,s*0.42,0);
+    dBoxRot(RB.cheek,1.25,0.02,s*0.44,0.85,0.5,0.09,0,s*0.18,0);
+    dBox(RB.cheek,-2.02,0,s*1.42,0.5,0.62,0.09);
+  });
+  /* 脊背传感舱 + 传感头 (低段穹顶替代传感球) */
+  dPlate(RB.mech,1.02,0.38,0,1.15,0.14,0.56,0.14);
+  dPlate(RB.hull,1.08,0.50,0,0.85,0.12,0.44,0.12);
+  dLoftX(RB.hull,[[1.14,0.68,0,0.15,0.17,0.4],[1.48,0.68,0,0.15,0.17,0.4]],
+    true,true);
+  dLatheY(RB.mech,[[0.75,0.11],[0.805,0.095],[0.845,0.055],[0.86,0.001]],
+    1.30,0,10,false);
+  dLatheX(RB.dark,[[1.46,0.095],[1.57,0.082]],0.68,0,10,false); /* 主镜头 */
+  dDiscX(RB.glow,1.57,0.68,0,0.052,10,false);
+  [-1,1].forEach(function(s){
+    dBox(RB.glow,1.38,0.68,s*0.185,0.12,0.07,0.02); /* 副眼 */
+    dBox(RB.dark,1.02,0.42,s*0.29,0.7,0.07,0.02); /* 传感窗带 */
+    [0.82,1.22].forEach(function(wx){
+      dBox(RB.glow,wx,0.42,s*0.305,0.06,0.04,0.015)});
+  });
+  dBox(RB.mech,-1.42,0.63,0,0.07,0.24,0.07); /* 天线短桅 */
+  dBox(RB.mech,-1.42,0.76,0,0.06,0.05,0.46); /* 横向传感杆 */
+  [-1,1].forEach(function(s){
+    dBox(RB.dark,-1.42,0.76,s*0.25,0.1,0.09,0.08)});
+  dBox(RB.glow,-1.42,0.80,0,0.05,0.05,0.05);
+  /* 钝首传感窗 + 四角 RCS */
+  dBox(RB.dark,2.47,0.02,0,0.06,0.20,0.32);
+  dBox(RB.glow,2.485,0.02,0,0.03,0.07,0.07);
+  [-1,1].forEach(function(sy){[-1,1].forEach(function(sz){
+    dBox(RB.mech,2.30,sy*0.30,sz*0.30,0.16,0.14,0.14);
+    dBox(RB.dark,2.40,sy*0.30,sz*0.30,0.06,0.07,0.07);
+  })});
+  /* 机腹激光炮塔: 硬点环/collar/双颊支架/居中发射器, 炮管 z=0 */
+  dLatheY(RB.mech,[[-0.44,0.27],[-0.36,0.30]],1.1,0,12,false);
+  dLatheY(RB.hull,[[-0.56,0.22],[-0.44,0.22]],1.1,0,8,false);
+  dLatheY(RB.dark,[[-0.50,0.228],[-0.47,0.228]],1.1,0,8,false);
+  [-1,1].forEach(function(s){
+    dBox(RB.hull,1.12,-0.62,s*0.195,0.58,0.36,0.07); /* 双颊板 */
+    dBox(RB.mech,0.92,-0.62,s*0.24,0.10,0.30,0.03); /* 颊板加强肋 */
+    dCylZ(RB.dark,1.12,-0.58,s*0.25,0.085,0.06,10); /* 耳轴轴盖 */
+    [-0.52,-0.72].forEach(function(fy){
+      dBox(RB.mech,1.12,fy,s*0.17,0.6,0.05,0.03)}); /* 散热肋 */
+  });
+  dBox(RB.mech,1.12,-0.62,0,0.80,0.27,0.31); /* 发射器本体居中 */
+  dBox(RB.dark,0.66,-0.62,0,0.18,0.32,0.34); /* 后部电容舱 */
+  dLatheX(RB.mech,[[1.48,0.058],[1.86,0.058],[1.88,0.042],[2.09,0.042],
+                   [2.11,0.032],[2.15,0.032]],-0.62,0,10,false); /* 阶梯炮管 */
+  dLatheX(RB.dark,[[2.06,0.045],[2.15,0.04]],-0.62,0,10,false);
+  dDiscX(RB.glow,2.15,-0.62,0,0.024,10,false); /* 炮口镜面=束源 */
+
+  var droneGeos={},droneParts=0,droneTris=0;
+  var dMin=[1e9,1e9,1e9],dMax=[-1e9,-1e9,-1e9];
+  Object.keys(RB).forEach(function(role){
+    var B=RB[role],g=new THREE.BufferGeometry();
+    g.setAttribute("position",
+      new THREE.BufferAttribute(new Float32Array(B.pos),3));
+    g.setAttribute("normal",
+      new THREE.BufferAttribute(new Float32Array(B.nor),3));
+    g.setAttribute("uv",
+      new THREE.BufferAttribute(new Float32Array(B.uv),2));
+    g.computeBoundingSphere();
+    droneGeos[role]=g;droneParts+=B.parts;droneTris+=B.pos.length/9;
+    if(role!=="cheek")for(var i=0;i<B.pos.length;i+=3)
+      for(var k=0;k<3;k++){var v=B.pos[i+k];
+        if(v<dMin[k])dMin[k]=v;if(v>dMax[k])dMax[k]=v}
+  });
+  battlePools.droneDetailInfo={parts:droneParts,tris:droneTris,
+    bbox:[dMax[0]-dMin[0],dMax[1]-dMin[1],dMax[2]-dMin[2]],
+    drawCallsPerCraft:8};
+  if(window.console&&console.assert){
+    console.assert(Math.abs((dMax[0]-dMin[0])-5)<0.02,
+      "DRONE_DETAIL_V1 轴长应为 5 world (50 米)",dMax[0]-dMin[0]);
+    console.assert(droneTierScaleForLen(80)===0.4
+      &&droneTierScaleForLen(350)===0.4
+      &&droneTierScaleForLen(351)===1
+      &&droneTierScaleForLen(2000)===1,
+      "DRONE_DETAIL_V1 分档断言失败");
+    console.assert(DRONE_MUZZLE.z===0,"DRONE_DETAIL_V1 炮管须 z=0");
+  }
+
+  /* 材质 (组J): 程序化 Canvas 面板贴图, 参考 tex_proto.js 与
+     armorTexture 先例, 不再借 s_gun 图集裁切 (过暗过蓝+星芒)。
+     hull 浅灰白 / mech 中灰 / dark 深灰三档各一套 diffuse+height
+     转真法线+emissive 功能光点; 敌我共用纹理, 敌方 diffuse 罩染
+     暖色、emissive 暖橙, s 系 emissive 冷蓝。同步生成无模板等待;
+     无 document 时退纯色。 */
+  function dStd(color,rough,metal,emis,ei){
+    return new THREE.MeshStandardMaterial({color:color,roughness:rough,
+      metalness:metal,emissive:emis||0x000000,emissiveIntensity:ei||0,
+      side:THREE.DoubleSide});
+  }
+  function dPanelTexSet(base,seed,cols,rows,lampP){
+    if(typeof document==="undefined")return null;
+    var S=512;
+    function mk(){var c=document.createElement("canvas");
+      c.width=c.height=S;return c}
+    var cD=mk(),cH=mk(),cE=mk();
+    var D=cD.getContext("2d"),H=cH.getContext("2d"),E=cE.getContext("2d");
+    function rnd(){seed=(seed*1103515245+12345)%2147483648;
+      return seed/2147483648}
+    function rgb(a,dv){return "rgb("+Math.round(a[0]+dv)+","
+      +Math.round(a[1]+dv)+","+Math.round(a[2]+dv)+")"}
+    function gray(v){return "rgb("+v+","+v+","+v+")"}
+    D.fillStyle=rgb(base,0);D.fillRect(0,0,S,S);
+    H.fillStyle=gray(128);H.fillRect(0,0,S,S);
+    E.fillStyle="#000";E.fillRect(0,0,S,S);
+    var pw=S/cols,ph=S/rows;
+    for(var r=0;r<rows;r++)for(var q=0;q<cols;q++){
+      var x=q*pw,y=r*ph,dv=(rnd()-.5)*15;
+      D.fillStyle=rgb(base,dv);D.fillRect(x+2,y+2,pw-4,ph-4);
+      H.fillStyle=gray(Math.round(128+dv*.6));
+      H.fillRect(x+2,y+2,pw-4,ph-4);
+      /* 面板内框包边: diffuse 暗线+高光线, height 凹槽+凸棱 */
+      D.strokeStyle="rgba(52,64,76,.50)";D.lineWidth=3;
+      D.strokeRect(x+8,y+8,pw-16,ph-16);
+      D.strokeStyle="rgba(246,250,255,.30)";D.lineWidth=2;
+      D.strokeRect(x+13,y+13,pw-26,ph-26);
+      H.strokeStyle=gray(84);H.lineWidth=3;
+      H.strokeRect(x+8,y+8,pw-16,ph-16);
+      H.strokeStyle=gray(162);H.lineWidth=2;
+      H.strokeRect(x+13,y+13,pw-26,ph-26);
+      /* 检修口 (凹陷) + 内散热栅格 */
+      if(rnd()<.55){
+        var hx=x+pw*(.16+rnd()*.36),hy=y+ph*(.18+rnd()*.32);
+        var hw=pw*(.24+rnd()*.18),hh=ph*(.16+rnd()*.12);
+        D.fillStyle=rgb(base,-52);D.globalAlpha=.85;
+        D.fillRect(hx,hy,hw,hh);D.globalAlpha=1;
+        D.strokeStyle="rgba(38,48,60,.85)";D.lineWidth=2;
+        D.strokeRect(hx,hy,hw,hh);
+        H.fillStyle=gray(92);H.fillRect(hx,hy,hw,hh);
+        H.strokeStyle=gray(56);H.lineWidth=2;H.strokeRect(hx,hy,hw,hh);
+        for(var s=1;s<4;s++){var gy=hy+hh*s/4;
+          D.fillStyle="rgba(44,56,68,.65)";D.fillRect(hx+4,gy,hw-8,2);
+          H.fillStyle=gray(64);H.fillRect(hx+4,gy,hw-8,2)}
+      }
+      /* 螺栓 (凸起) */
+      [[18,18],[pw-18,18],[18,ph-18],[pw-18,ph-18],
+       [pw/2,18],[pw/2,ph-18]].forEach(function(p){
+        D.fillStyle="rgba(56,68,80,.9)";D.beginPath();
+        D.arc(x+p[0],y+p[1],4,0,6.3);D.fill();
+        D.fillStyle="rgba(238,244,250,.45)";D.beginPath();
+        D.arc(x+p[0]-1,y+p[1]-1,1.8,0,6.3);D.fill();
+        H.fillStyle=gray(198);H.beginPath();
+        H.arc(x+p[0],y+p[1],4,0,6.3);H.fill();
+      });
+      /* 磨损划痕 + 稀疏污渍 (限面板内, 保平铺无缝) */
+      D.strokeStyle="rgba(240,246,252,.20)";D.lineWidth=1;
+      for(var s2=0;s2<4;s2++){
+        var sx=x+16+rnd()*(pw-32),sy=y+16+rnd()*(ph-32);
+        D.beginPath();D.moveTo(sx,sy);
+        D.lineTo(Math.max(x+10,Math.min(x+pw-10,sx+(rnd()-.5)*52)),
+                 Math.max(y+10,Math.min(y+ph-10,sy+(rnd()-.5)*14)));
+        D.stroke();
+      }
+      D.fillStyle="rgba(96,104,112,.10)";
+      for(var s3=0;s3<22;s3++){D.beginPath();
+        D.arc(x+14+rnd()*(pw-28),y+14+rnd()*(ph-28),
+              1+rnd()*3,0,6.3);D.fill()}
+      /* 功能光点: diffuse 暗座 + emissive 白绘 (材质罩染敌我色),
+         稀疏小矩形, 不做连续光带 */
+      if(rnd()<lampP){
+        var lx=x+24+rnd()*(pw-62),ly=y+24+rnd()*(ph-48);
+        D.fillStyle="rgba(40,50,60,.92)";D.fillRect(lx-3,ly-3,20,10);
+        H.fillStyle=gray(100);H.fillRect(lx-3,ly-3,20,10);
+        E.fillStyle="#fff";E.fillRect(lx,ly,14,4);
+      }
+    }
+    /* 面板主缝: 深缝 + height 深沟 + 缝边高光 (0/S 双绘保平铺) */
+    for(var i2=0;i2<=cols;i2++){var vx=(i2*pw)%S;
+      [vx-2,vx-2-S,vx-2+S].forEach(function(xx){
+        D.fillStyle="rgba(42,54,66,.92)";D.fillRect(xx,0,4,S);
+        H.fillStyle=gray(40);H.fillRect(xx,0,4,S);
+        D.fillStyle="rgba(242,248,255,.25)";D.fillRect(xx+4,0,1,S);
+      });
+    }
+    for(var j2=0;j2<=rows;j2++){var hyy=(j2*ph)%S;
+      [hyy-2,hyy-2-S,hyy-2+S].forEach(function(yy){
+        D.fillStyle="rgba(42,54,66,.92)";D.fillRect(0,yy,S,4);
+        H.fillStyle=gray(40);H.fillRect(0,yy,S,4);
+        D.fillStyle="rgba(242,248,255,.25)";D.fillRect(0,yy+4,S,1);
+      });
+    }
+    /* height -> 真法线 (Sobel, wrap 采样保平铺, OpenGL 约定) */
+    var src=H.getImageData(0,0,S,S).data;
+    var cN=mk(),N=cN.getContext("2d"),img=N.createImageData(S,S);
+    function hv(xx,yy){xx=((xx%S)+S)%S;yy=((yy%S)+S)%S;
+      return src[(yy*S+xx)*4]/255}
+    for(var yy2=0;yy2<S;yy2++)for(var xx2=0;xx2<S;xx2++){
+      var dx=(hv(xx2+1,yy2-1)+2*hv(xx2+1,yy2)+hv(xx2+1,yy2+1))
+            -(hv(xx2-1,yy2-1)+2*hv(xx2-1,yy2)+hv(xx2-1,yy2+1));
+      var dy=(hv(xx2-1,yy2+1)+2*hv(xx2,yy2+1)+hv(xx2+1,yy2+1))
+            -(hv(xx2-1,yy2-1)+2*hv(xx2,yy2-1)+hv(xx2+1,yy2-1));
+      var nx=-dx*2.0,ny=dy*2.0,nz=1;
+      var inv=1/Math.sqrt(nx*nx+ny*ny+nz*nz);
+      var ii=(yy2*S+xx2)*4;
+      img.data[ii]=(nx*inv*.5+.5)*255;
+      img.data[ii+1]=(ny*inv*.5+.5)*255;
+      img.data[ii+2]=(nz*inv*.5+.5)*255;
+      img.data[ii+3]=255;
+    }
+    N.putImageData(img,0,0);
+    function tex(c,srgb){var t=new THREE.CanvasTexture(c);
+      t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;
+      if(srgb&&THREE.SRGBColorSpace)t.colorSpace=THREE.SRGBColorSpace;
+      return t}
+    return {map:tex(cD,true),normalMap:tex(cN,false),
+            emissiveMap:tex(cE,true)};
+  }
+  var droneTexSets={
+    hull:dPanelTexSet([206,215,223],104729,3,2,.55),
+    mech:dPanelTexSet([128,140,150],7919,4,3,.7),
+    dark:dPanelTexSet([74,84,94],31337,4,2,.45)};
+  function dTexMat(set,tint,emis,ei,rough,metal,fallback){
+    if(!set)return dStd(fallback,rough,metal);
+    var m=new THREE.MeshStandardMaterial({map:set.map,
+      normalMap:set.normalMap,emissiveMap:set.emissiveMap,
+      roughness:rough,metalness:metal,side:THREE.DoubleSide});
+    m.normalScale.set(.85,.85);
+    m.color.setRGB(tint[0],tint[1],tint[2]);
+    m.emissive.setRGB(emis[0],emis[1],emis[2]);
+    m.emissiveIntensity=ei;
+    return m;
+  }
+  var dEmisA=[.25,.65,1.0],dEmisE=[1.0,.42,.14]; /* s 冷蓝 / f 暖橙 */
+  var droneDetailMats={
+    ally:{hull:dTexMat(droneTexSets.hull,[1,1,1],dEmisA,1.25,.52,.2,0xd7dee5),
+      mech:dTexMat(droneTexSets.mech,[1,1,1],dEmisA,.95,.6,.35,0x46545f),
+      dark:dTexMat(droneTexSets.dark,[1,1,1],dEmisA,.8,.65,.3,0x27333e),
+      cheek:dTexMat(droneTexSets.hull,[.8,.85,.92],dEmisA,1.1,.52,.2,0x8fa2b2),
+      accent:dStd(0x14586e,0.45,0.2,0x2fb9ff,1.0),glow:droneMat},
+    enemy:{hull:dTexMat(droneTexSets.hull,[.78,.60,.50],dEmisE,1.25,.56,.2,0x8a7368),
+      mech:dTexMat(droneTexSets.mech,[.72,.56,.48],dEmisE,.95,.62,.35,0x4c423f),
+      dark:dTexMat(droneTexSets.dark,[.76,.60,.52],dEmisE,.8,.66,.3,0x2c2422),
+      cheek:dTexMat(droneTexSets.hull,[.60,.42,.36],dEmisE,1.1,.56,.2,0x5d4038),
+      accent:dStd(0x6e2410,0.5,0.2,0xff7a26,1.0),glow:droneMatEnemy}};
+  battlePools.droneDetailMats=droneDetailMats;
+  battlePools.droneTexUpgraded=!!droneTexSets.hull;
+  var droneSpriteMats={
+    player:new THREE.SpriteMaterial({map:GEO3D.dot,color:0x7fd8ff,
+      transparent:true,opacity:0.9,blending:THREE.AdditiveBlending,
+      depthWrite:false}),
+    enemy:new THREE.SpriteMaterial({map:GEO3D.dot,color:0xff8a4d,
+      transparent:true,opacity:0.9,blending:THREE.AdditiveBlending,
+      depthWrite:false})};
+  /* 贴图同步生成, 保留旧接口名供渲染段调用 (无模板等待) */
+  function tryUpgradeDroneTex(){return battlePools.droneTexUpgraded}
+  battlePools.tryUpgradeDroneTex=tryUpgradeDroneTex;
+  function makeDroneCraft(){
+    tryUpgradeDroneTex();
+    var g=new THREE.Group(),parts=[];
+    ["hull","mech","dark","accent","glow","cheek"].forEach(function(role){
+      var m=new THREE.Mesh(droneGeos[role],droneDetailMats.ally[role]);
+      m.userData.role=role;m.visible=role!=="cheek";
+      g.add(m);parts.push(m);
+    });
+    [-1,1].forEach(function(s){ /* 尾焰辉光, 共享 Sprite 材质 */
+      var sp=new THREE.Sprite(droneSpriteMats.player);
+      sp.scale.set(0.95,0.95,1);sp.position.set(-2.66,0,s*0.98);
+      sp.userData.role="glowSprite";g.add(sp);parts.push(sp);
     });
     g.userData.parts=parts;
     return g;
   }
+  function setDroneSide(craft,enemy){
+    tryUpgradeDroneTex();
+    var pal=enemy?droneDetailMats.enemy:droneDetailMats.ally;
+    craft.userData.parts.forEach(function(part){
+      var role=part.userData.role;
+      if(role==="glowSprite")
+        part.material=enemy?droneSpriteMats.enemy:droneSpriteMats.player;
+      else{part.material=pal[role];
+        if(role==="cheek")part.visible=!!enemy}
+    });
+  }
   battlePools.makeDroneCraft=makeDroneCraft;
+  battlePools.setDroneSide=setDroneSide;
   for(i=0;i<72;i++){ /* 编队池：环绕攻击段在场更久，72 槽防满编丢渲染 */
     var squadG=new THREE.Group(),crafts=[];
-    [[0,0,0],[-9,2.6,8.5],[-9,-2.6,-8.5]].forEach(function(off){
+    /* 僚机偏移按 50 米机体收拢, 整组 scale 随档缩放 */
+    [[0,0,0],[-4.2,1.0,3.4],[-4.2,-1.0,-3.4]].forEach(function(off){
       var craft=makeDroneCraft();
       craft.position.set(off[0],off[1],off[2]);squadG.add(craft);crafts.push(craft);
     });
@@ -9855,36 +10365,27 @@ function renderBattle3D(now,dt){
     if(p.kind==="shell")mesh.scale.set((p.side==="player"?23:19)*tracerMul,
       1.6*Math.sqrt(tracerMul),1.6*Math.sqrt(tracerMul));
     else if(p.kind==="drone"){
-      /* 建模编队：attack 朝目标，其余朝速度；尺寸按母舰舰级，
-         远景只温和放大保可读（不乘满 tracerMul 成巨型机） */
+      /* DRONE_DETAIL_V1 建模编队: attack 朝目标, 其余朝速度 (launch
+         朝舷外涌出、dock 朝门内滑入, HANGAR_LAUNCH_V1 不变); 机体
+         轴长恒定 2 world (20 米小档) / 5 world (50 米大档), 几何
+         5 world x droneTierScale (0.4/1), 不随镜头 tracer/返航缩放;
+         编队僚机偏移随整组 scale 缩放, 机库错峰分离仍除以 dScale。 */
       var dAng=p.phase==="attack"?Math.atan2(p.target.y-p.y,p.target.x-p.x)
-        :Math.atan2(p.vy,p.vx); /* launch 朝舷外涌出、dock 朝门内滑入 */
+        :Math.atan2(p.vy,p.vx);
       mesh.rotation.y=-dAng;
       mesh.rotation.z=p.phase==="attack"?(p.orbitDir||1)*0.38
         :(p.phase==="launch"&&p.door?-p.door.side*0.30:0.10);
-      /* HANGAR_LAUNCH_V1 机体分档：小舰 20m / 大舰 50m（机体几何
-         长约 11.5 单位），远景温和放大保可读、近景近真实比例 */
-      var dScale=((p.droneTier||50)/10)/11.5
-        *Math.min(1.8,0.8+tracerMul*0.35)
-        *(p.phase==="return"?0.95:1);
+      var dScale=droneTierScaleOf(p);
       mesh.scale.setScalar(dScale);
+      if(battlePools.tryUpgradeDroneTex)battlePools.tryUpgradeDroneTex();
       var dud=mesh.userData;
       if(dud.droneSide!==p.side){
         dud.droneSide=p.side;
-        var pal=p.side==="player"?MAT3D.ally:MAT3D.enemy;
-        var glowMat=p.side==="player"?battlePools.droneMats.player
-          :battlePools.droneMats.enemy;
         dud.crafts.forEach(function(craft){
-          craft.userData.parts.forEach(function(part){
-            var role=part.userData.role;
-            if(role==="glow")part.material=glowMat;
-            else if(role==="glowSprite")
-              part.material.color.set(p.side==="player"?0x7fd8ff:0xff8a4d);
-            else part.material=pal[role]||pal.hull;
-          });
+          battlePools.setDroneSide(craft,p.side!=="player");
         });
       }
-      var wedge=[[0,0,0],[-9,2.6,8.5],[-9,-2.6,-8.5]];
+      var wedge=[[0,0,0],[-4.2,1.0,3.4],[-4.2,-1.0,-3.4]];
       dud.crafts.forEach(function(craft,ci){
         var vis=ci<(p.squad||1);
         var off=wedge[ci]||wedge[0];
