@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>未央舰队 Demo</title>
-<meta name="weiyang-build" content="20270102-120545-702f2f3b"><!-- weiyang-build:20270102-120545-702f2f3b -->
+<meta name="weiyang-build" content="20270102-123120-c17028be"><!-- weiyang-build:20270102-123120-c17028be -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -1612,7 +1612,7 @@ body.battle-immersive-on{overflow:hidden}
   </section>
 </div>
 <div id="toast" role="status"></div>
-<script src="assets/models/asset16.js?v=20270102-120545-702f2f3b"></script>
+<script src="assets/models/asset16.js?v=20270102-123120-c17028be"></script>
 <script>
 "use strict";
 /* ================= 测试模式 =================
@@ -6548,9 +6548,210 @@ function cyl3(mat,r,len,x,y,z,parent,axis){
      数组单遍循环（无逐顶点分配），初始 58 件（含维修站两件，
      REPAIR_STATION_V1）分散在各模型到达回调里，单艘高模至多
      约 43 万顶点。 */
-var MODEL_LOAD_CONCURRENCY=3;
-var MODEL_LOAD_TIMEOUT_MS=25000;
-var MODEL_LOAD_RETRIES=2;
+/* ===== DL_RESUME_V1 弱网下载优化 =====
+   流式读取保留已下字节 + Range 断点续传（内存/IDB 检查点）+
+   无进展（TTFB/停滞）判活替代 25s 绝对超时 + 分类重试/抖动退避
+   释放槽 + 弱网自适应并发 + 逐件失败 UI。慢但在推进的下载不杀。 */
+var DL_RESUME_V1=true;
+var MODEL_LOAD_CONCURRENCY=3; /* 并发上限，实际并发自适应 1..3 */
+var MODEL_LOAD_TIMEOUT_MS=60000; /* 仅 parse 阶段封顶，不再含下载 */
+var MODEL_LOAD_RETRIES=7; /* 有进展时至多 8 次尝试（预算见 failModelAttempt） */
+var DL_TTFB_MS=15000; /* 发出请求 -> 响应头/首字节无进展上限 */
+var DL_STALL_MS=15000; /* 流式读取连续无新块上限 */
+var DL_PARSE_MS=60000;
+var DL_MAX_ATTEMPTS=8,DL_MAX_NOPROGRESS_FAILS=3;
+var DL_PROGRESS_MIN_BYTES=256*1024; /* 本次新收 >= 此值算有进展 */
+var DL_CHECKPOINT_BYTES=1024*1024,DL_CHECKPOINT_MS=5000;
+var DL_PARTIAL_MAX_BYTES=32*1024*1024,DL_PARTIAL_TTL_MS=7*24*3600*1000;
+var DL_BACKOFF_BASE_MS=1000,DL_BACKOFF_CAP_MS=30000;
+var modelDlConcurrency=MODEL_LOAD_CONCURRENCY; /* 当前自适应并发 */
+var modelDlRateEwma=0,modelDlLastAdjustAt=0,modelDlSuccessStreak=0;
+var modelDlWakeTimer=null,modelDlLastUiAt=0;
+var modelDlRangeUnsupported=false; /* 本 origin 已证实忽略 Range */
+var modelDlActiveTasks={}; /* id -> 在途任务（进度 UI 用） */
+var modelDlStats={attempts:0,resumeRequests:0,resume206:0,full200:0,
+  stalls:0,ttfbTimeouts:0,checkpoints:0,partialRestored:0,
+  retries:0,finalFails:0,concurrencyDrops:0,
+  cacheRevalidated:0,cacheReplaced:0,cacheAdopted:0};
+/* 逐文件内容哈希清单（补丁生成时扫描本地资产注入）:
+   "assets/models/<name>.glb" -> "sha256前16hex:字节数"。
+   同路径模型换内容 -> 哈希变 -> 缓存键变 -> 只失效该件自动回源，
+   其余缓存继续命中；无清单条目时靠 ETag HEAD 复验（见 getModelBytes）。 */
+var MODEL_ASSET_HASHES={"assets/models/shieldDome.glb":"7a0e245dd8f5df38:246416","assets/models/shieldDomeF.glb":"b2c799c44c7d4b53:291872","assets/models/shieldCore.glb":"5c5d154c31346a46:206176","assets/models/fBomb.glb":"2ef18b974d626cea:86480","assets/models/fGun.glb":"bff612dd25c5894b:188236","assets/models/f_lon_x_01.glb":"5ebb0cdf826bcbd0:210204","assets/models/fTorpedo.glb":"98e32d31241aef4d:153804","assets/models/f_turreted_lon_x_02.glb":"d011f6e371e16310:275540","assets/models/own_f_battlecruiser_old1_bare2.glb":"01a7e156c1517318:2728240","assets/models/own_f_battlecruiser_v3_bare2.glb":"26e37b8235236b2d:2230384","assets/models/own_f_battleship_old1_bare2.glb":"4d0bd9bcf573c309:3128748","assets/models/own_f_battleship_v3_bare2.glb":"61703e02c407152d:2532048","assets/models/own_f_cruiser_old1_bare2.glb":"fdce989af83ce96b:1899356","assets/models/own_f_cruiser_v3_bare2.glb":"924d7c54451ecf19:1356624","assets/models/own_f_destroyer_old1_bare2.glb":"6077dcf3db275784:1157064","assets/models/own_f_destroyer_v3_bare2.glb":"16819706f8ec2da0:1232804","assets/models/own_f_frigate_old2_bare2.glb":"1b54494421c77fd3:1919604","assets/models/own_f_frigate_v3_bare2.glb":"958a70dd717cfed2:893220","assets/models/own_f_torpedo_old1_bare2.glb":"48835d22360e6fcb:683208","assets/models/own_f_torpedo_v3_bare2.glb":"32e5fb358d824ad0:451152","assets/models/own_s_battlecruiser2_expand1_bare2.glb":"e5f87dfde4c53ae6:2528188","assets/models/own_s_battlecruiser2_full_bare2.glb":"9a9aac91db8220cb:4164632","assets/models/own_s_battlecruiser_full_bare2.glb":"61dbe36c83c495b0:3829096","assets/models/own_s_battlecruiser_newstyle_bare2.glb":"a5c57494fdc73d53:2236456","assets/models/own_s_carrier2_full_bare2.glb":"404dc5c4c96c32df:6964088","assets/models/own_s_carrier2_newstyle_bare2.glb":"2a29fb7c3cb028a6:2666632","assets/models/own_s_carrier3_expand1_bare2.glb":"0e29cbf9a0140d7c:1741352","assets/models/own_s_carrier3_full_bare2.glb":"f4e94a2b940dc149:3700060","assets/models/own_s_carrier_full_bare2.glb":"4bcafce7d35564f9:3652380","assets/models/own_s_carrier_newstyle_bare2.glb":"8149f80b5e289609:1622020","assets/models/own_s_corvette2_expand1_bare2.glb":"64c24197a2a9ac73:1672328","assets/models/own_s_corvette3_expand1_bare2.glb":"6537a8a0f5a38cb0:2992548","assets/models/own_s_corvette4_expand1_bare2.glb":"e0d3c35861be16a1:650552","assets/models/own_s_corvette_newstyle_bare2.glb":"21bf23d1d5689c4c:2231280","assets/models/own_s_cruiser2_expand1_bare2.glb":"ae7cb9465d3b30c0:2780328","assets/models/own_s_cruiser2_full_bare2.glb":"87ce1fc531f3115c:5245008","assets/models/own_s_cruiser3_expand1_bare2.glb":"f7eb81d1c6521054:2810840","assets/models/own_s_cruiser3_full_bare2.glb":"614e9db1b1a84376:5165796","assets/models/own_s_cruiser4_expand1_bare2.glb":"c2bf7b8a27000e38:2669872","assets/models/own_s_cruiser4_full_bare2.glb":"a63675f252f562b5:5086836","assets/models/own_s_cruiser_full_bare2.glb":"130f91dba4901743:5157424","assets/models/own_s_cruiser_newstyle_bare2.glb":"e4c2d08af0de5d60:2748260","assets/models/own_s_destroyer2_expand1_bare2.glb":"3af7b321b2cfccd2:2049788","assets/models/own_s_destroyer3_expand1_bare2.glb":"4f9a46b959df121b:3826640","assets/models/own_s_destroyer4_expand1_bare2.glb":"f5ae343ec67e75f6:2932072","assets/models/own_s_destroyer_newstyle_bare2.glb":"3e4d40bcaad28b30:3372612","assets/models/own_s_frigate2_expand1_bare2.glb":"9a19fe432bc53649:1848964","assets/models/own_s_frigate3_expand1_bare2.glb":"387f6fd6d2d4119a:2537152","assets/models/own_s_frigate4_expand1_bare2.glb":"4eb90ef5450cdb44:1602008","assets/models/own_s_frigate_newstyle_bare2.glb":"55941eeafd7979e2:3290424","assets/models/own_s_hangar_l.glb":"de4f7de9a93507d0:203820","assets/models/own_s_hangar_m.glb":"f697fad34daa7246:182144","assets/models/own_s_hangar_s.glb":"01fe4b6913db4db8:215356","assets/models/own_s_industrial_bare2.glb":"d3e26233a5e152b4:1535852","assets/models/own_s_industrial_lod0_bare2.glb":"2bce4a722c479fd1:4608844","assets/models/own_s_repair_base.glb":"c6880f1fc13147ed:288752","assets/models/own_s_repair_rail.glb":"124b68b1aa75ceb7:153328","assets/models/gunL.glb":"346b88efd8f4d6a1:206380","assets/models/gunS.glb":"b25d16dc5fd968bb:103348","assets/models/missileH.glb":"681b29889b3abfbf:105928","assets/models/missileM.glb":"97e1117ddd08648a:64260","assets/models/cargoS.glb":"c559ee94cc081f33:83576","assets/models/cargoM.glb":"4ed368c8eaf9a07a:182184","assets/models/cargoL.glb":"dbbb709955dda455:178040","assets/models/shieldCabin.glb":"813f98a38d0c59e8:108928","assets/models/shieldFin.glb":"47b3af249fc72243:194764","assets/models/cargoXL.glb":"1eaeea0303cb361c:183620","assets/models/torpedo.glb":"3c2accbee3064e30:144624"};
+function modelAssetPath(url){
+  var p=String(url||"");
+  try{p=new URL(url,location.href).pathname}catch(e){}
+  var i=p.indexOf("assets/");
+  return i>=0?p.slice(i):p;
+}
+function modelAssetHash(url){
+  var v=MODEL_ASSET_HASHES[modelAssetPath(url)];
+  if(!v)return null;
+  var parts=String(v).split(":");
+  return {hash:parts[0],size:parseInt(parts[1],10)||0};
+}
+function dlNow(){return Date.now()}
+function dlFmtMB(b){
+  if(!b||b<0)b=0;
+  return b>=1048576?(b/1048576).toFixed(1)+" MB"
+    :Math.max(1,Math.round(b/1024))+" KB";
+}
+function dlFmtRate(bps){
+  if(!bps||bps<=0)return "";
+  return bps>=1048576?(bps/1048576).toFixed(1)+" MB/s"
+    :Math.round(bps/1024)+" KB/s";
+}
+function dlFmtEta(sec){
+  if(!isFinite(sec)||sec<0)return "";
+  if(sec<60)return "约 "+Math.max(1,Math.round(sec))+"s";
+  return "约 "+Math.round(sec/60)+" 分钟";
+}
+/* 分类错误: dlClass=network|server|resource|data|parse */
+function dlErr(cls,msg,reason){
+  var e=new Error(msg);e.dlClass=cls;e.dlReason=reason||msg;return e;
+}
+function dlClassify(err){
+  if(!err)return "network";
+  if(err.dlClass)return err.dlClass;
+  var m=String(err.message||err);
+  var hm=m.match(/HTTP\s+(\d{3})/);
+  if(hm){var s=+hm[1];
+    if(s===404||s===410)return "resource";
+    if(s===408||s===429||s>=500)return "server";
+    return "resource";}
+  if(/校验|非 GLB|包围盒|parse|Parse|GLTF/i.test(m))return "data";
+  return "network";
+}
+function dlReasonZh(err,task){
+  if(err&&err.dlReason)return err.dlReason;
+  var cls=dlClassify(err);
+  if(cls==="resource")return "资源缺失（服务器无此文件）";
+  if(cls==="server")return "服务器忙（可续传重试）";
+  if(cls==="data"||cls==="parse")return "数据损坏/解析失败";
+  return "网络中断（可续传重试）";
+}
+function dlParseRetryAfter(res){
+  try{
+    var v=res.headers&&res.headers.get("Retry-After");
+    if(!v)return 0;
+    var sec=parseInt(v,10);
+    if(isFinite(sec)&&String(sec)===String(v).trim())
+      return Math.min(60000,Math.max(0,sec*1000));
+    var t=Date.parse(v);
+    if(isFinite(t))return Math.min(60000,Math.max(0,t-dlNow()));
+  }catch(e){}
+  return 0;
+}
+/* full jitter 指数退避: random(0, min(cap, base*2^(n-1))) */
+function dlBackoffMs(task,attemptNo,err){
+  var base=(task.partial&&task.partial.received>0)
+    ?DL_BACKOFF_BASE_MS/2:DL_BACKOFF_BASE_MS;
+  var ceil=Math.min(DL_BACKOFF_CAP_MS,base*Math.pow(2,attemptNo-1));
+  var d=Math.floor(Math.random()*ceil);
+  if(err&&err.dlRetryAfterMs)d=Math.max(d,err.dlRetryAfterMs);
+  return d;
+}
+function dlPartialReceived(task){
+  return (task&&task.partial)?(task.partial.received||0):0;
+}
+function dlConcatChunks(chunks,total){
+  var out=new Uint8Array(total),off=0,i;
+  for(i=0;i<chunks.length;i++){out.set(chunks[i],off);off+=chunks[i].byteLength}
+  return out.buffer;
+}
+/* 检查点: partial -> IDB（串行、防重入；失败静默，内存份仍在） */
+function dlCheckpointPartial(task,force){
+  var p=task.partial;
+  if(!p||!p.received||task._noResume)return;
+  var now=dlNow();
+  if(!force&&p.received-(p.checkpointBytes||0)<DL_CHECKPOINT_BYTES
+     &&now-(p.checkpointAt||0)<DL_CHECKPOINT_MS)return;
+  if(task._partialPutPending)return;
+  task._partialPutPending=true;
+  var snap={chunks:p.chunks.slice(),received:p.received,
+    total:p.total||0,etag:p.etag||null};
+  modelPartialPut(task.url,snap).then(function(ok){
+    task._partialPutPending=false;
+    if(ok&&task.partial){task.partial.checkpointBytes=snap.received;
+      task.partial.checkpointAt=dlNow();modelDlStats.checkpoints++}
+  }).catch(function(){task._partialPutPending=false});
+}
+/* 清 partial（内存+IDB）；返回 Promise，删不掉置 bypass 防拼错/毒续传 */
+function dlClearPartial(task){
+  task.partial=null;task.progressReceived=0;
+  return modelPartialDelete(task.url).then(function(ok){
+    if(!ok)task._bypassPartialOnce=true;
+    return ok;
+  }).catch(function(){task._bypassPartialOnce=true;return false});
+}
+/* 弱网自适应并发: 失败/慢速降档，快速成功回升；不 abort 在途 */
+function modelDlDropConcurrency(why){
+  var now=dlNow();
+  if(modelDlConcurrency<=1)return;
+  if(now-modelDlLastAdjustAt<2000)return; /* 同波失败只降一档 */
+  modelDlLastAdjustAt=now;modelDlConcurrency--;
+  modelDlStats.concurrencyDrops++;modelDlSuccessStreak=0;
+  if(window.console)console.warn("DL_RESUME_V1 并发降至",
+    modelDlConcurrency,why||"");
+}
+function modelDlNoteRate(task){
+  var now=dlNow();
+  if(now-(task._dlRateNoteAt||0)<1000)return;
+  task._dlRateNoteAt=now;
+  var agg=0,id;
+  for(id in modelDlActiveTasks)
+    agg+=modelDlActiveTasks[id]._rateEwma||0;
+  if(agg>0)modelDlRateEwma=modelDlRateEwma
+    ?modelDlRateEwma*0.6+agg*0.4:agg;
+  /* 持续慢速（下载已 >4s 且本连接 <120KB/s）降并发保一艘先到 */
+  if(task._dlFetchStartedAt&&now-task._dlFetchStartedAt>4000
+     &&task._rateEwma>0&&task._rateEwma<120*1024)
+    modelDlDropConcurrency("slow "+Math.round(task._rateEwma/1024)+"KB/s");
+  else if(modelDlRateEwma>900*1024&&modelDlConcurrency<MODEL_LOAD_CONCURRENCY
+     &&now-modelDlLastAdjustAt>8000){
+    modelDlLastAdjustAt=now;modelDlConcurrency++;
+    setTimeout(function(){pumpModelQueue()},0);
+  }
+}
+function modelDlNoteSuccess(task,ctx){
+  if(ctx&&ctx.fromCache)return; /* 缓存命中不代表网络好 */
+  if(task._rateEwma>350*1024){
+    if(++modelDlSuccessStreak>=3
+       &&modelDlConcurrency<MODEL_LOAD_CONCURRENCY){
+      modelDlSuccessStreak=0;modelDlConcurrency++;
+      modelDlLastAdjustAt=dlNow();
+    }
+  }else modelDlSuccessStreak=0;
+}
+function modelDlScheduleWake(){
+  if(modelDlWakeTimer){clearTimeout(modelDlWakeTimer);modelDlWakeTimer=null}
+  if(!modelLoadQueue.length)return;
+  var now=dlNow(),next=Infinity,i;
+  for(i=0;i<modelLoadQueue.length;i++){
+    var nb=modelLoadQueue[i].notBefore||0;
+    if(nb>now&&nb<next)next=nb;
+  }
+  if(next===Infinity)return;
+  modelDlWakeTimer=setTimeout(function(){
+    modelDlWakeTimer=null;pumpModelQueue();
+  },Math.min(next-now+20,60000));
+}
+function modelDlProgressUI(){
+  var now=dlNow();
+  if(now-modelDlLastUiAt<250)return;
+  modelDlLastUiAt=now;
+  try{updateModelLoadUI()}catch(e){}
+}
+try{
+  window.addEventListener("online",function(){
+    modelLoadQueue.forEach(function(t){t.notBefore=0});
+    pumpModelQueue();
+  });
+  window.addEventListener("offline",function(){updateModelLoadUI()});
+}catch(e){}
+window.__modelDl={stats:modelDlStats,marker:"DL_RESUME_V1",
+  concurrency:function(){return modelDlConcurrency},
+  retryOne:function(id){return retrySingleModel(id)}};
 var modelLoadQueue=[],modelLoadActive=0,modelLoadSeq=0;
 var modelLoadInitialTotal=0,modelLoadInitialPending=0,modelLoadSucceeded=0;
 var modelLoadState={},modelLoadFailed={}; /* id -> queued|loading|done|failed / 失败任务 */
@@ -6590,9 +6791,19 @@ function modelTaskPriority(kind,key){
 function enqueueModel(kind,key,url,initial,countTotal){
   var id=kind+":"+key,st=modelLoadState[id];
   if(st==="queued"||st==="loading"||st==="done")return null;
+  /* DL_RESUME_V1 手动/自动重拉继承失败任务的 partial 续传，
+     预算重置；已下字节不因换任务对象丢失 */
+  var old=modelLoadFailed[id]||null;
   var task={id:id,kind:kind,key:key,url:url,initial:!!initial,attempt:0,attemptSeq:0,
     seq:modelLoadSeq++,priority:modelTaskPriority(kind,key),
-    label:modelTaskLabel(kind,key),slotHeld:false};
+    label:modelTaskLabel(kind,key),slotHeld:false,
+    notBefore:0,partial:old?old.partial:null,
+    progressReceived:old?dlPartialReceived(old):0,
+    progressTotal:old?(old.progressTotal||0):0,
+    noProgressFails:0,dataRetryCacheUsed:false,dataRetryNetUsed:false,
+    firstAttemptAt:0,failReason:"",failClass:"",failAt:0,
+    _noResume:old?!!old._noResume:false,
+    _forceReload:old?!!old._forceReload:false,_rateEwma:0};
   modelLoadState[id]="queued";
   modelLoadCurrent[id]=task;
   delete modelLoadFailed[id];
@@ -6604,8 +6815,11 @@ function enqueueModel(kind,key,url,initial,countTotal){
   return task;
 }
 function sortModelQueue(){
+  /* DL_RESUME_V1 同档先续已下较多的（沉没成本，快完成早释放） */
   modelLoadQueue.sort(function(a,b){
-    return a.priority-b.priority||a.seq-b.seq;
+    return a.priority-b.priority
+      ||dlPartialReceived(b)-dlPartialReceived(a)
+      ||a.seq-b.seq;
   });
 }
 function prioritizePreviewModels(){
@@ -6615,15 +6829,36 @@ function prioritizePreviewModels(){
   sortModelQueue();
 }
 function pumpModelQueue(){
-  sortModelQueue();
-  while(modelLoadActive<MODEL_LOAD_CONCURRENCY&&modelLoadQueue.length){
-    var task=modelLoadQueue.shift();
-    task.slotHeld=true;
-    modelLoadActive++;
-    modelLoadState[task.id]="loading";
-    attemptModelLoad(task);
+  /* DL_RESUME_V1 自适应并发 + notBefore 跳过（退避不占槽、不挡小件）
+     + finally 刷 UI/排唤醒：单点抛错队列不停摆 */
+  try{
+    sortModelQueue();
+    var now=dlNow();
+    while(modelLoadActive<modelDlConcurrency&&modelLoadQueue.length){
+      var idx=-1,i;
+      for(i=0;i<modelLoadQueue.length;i++){
+        if((modelLoadQueue[i].notBefore||0)<=now){idx=i;break}
+      }
+      if(idx<0)break; /* 全部在退避，等唤醒定时器 */
+      var task=modelLoadQueue.splice(idx,1)[0];
+      task.slotHeld=true;
+      modelLoadActive++;
+      modelLoadState[task.id]="loading";
+      modelDlActiveTasks[task.id]=task;
+      try{attemptModelLoad(task)}
+      catch(e){
+        /* 同步抛错也走分类重试/终局，不占槽假死 */
+        try{failModelAttempt(task,task.attempt,e,task.attemptSeq)}
+        catch(_){releaseModelSlot(task);
+          delete modelDlActiveTasks[task.id]}
+      }
+    }
+  }catch(e){
+    if(window.console)console.error("pumpModelQueue 异常（队列继续）",e);
+  }finally{
+    modelDlScheduleWake();
+    try{updateModelLoadUI()}catch(e){}
   }
-  updateModelLoadUI();
 }
 function releaseModelSlot(task){
   if(task.slotHeld){task.slotHeld=false;modelLoadActive--}
@@ -6683,53 +6918,91 @@ function disposeDiscardedGltf(gltf){
 var MODEL_CACHE_VERSION="mc1-20270102";
 var MODEL_CACHE_MAX_BYTES=160*1024*1024;
 var modelCacheStats={hits:0,misses:0,stored:0,bytes:0,entries:0,
-  enabled:null,pendingPuts:0,evicted:0};
+  enabled:null,pendingPuts:0,evicted:0,
+  disabledUntil:0,putDisabledUntil:0,partialBytes:0,partialEntries:0};
+/* DL_RESUME_V1 缓存禁用可恢复：到期自动重试，不再本会话永久禁用 */
+function modelCacheDisabled(){
+  return modelCacheStats.enabled===false
+    &&dlNow()<(modelCacheStats.disabledUntil||0);
+}
+function modelCacheDisableTemp(ms){
+  modelCacheStats.enabled=false;
+  modelCacheStats.disabledUntil=dlNow()+(ms||30000);
+  modelCacheDBPromise=null; /* 到期后可重新 open */
+}
 var modelCacheDBPromise=null,modelCacheInitDone=false;
 function modelCacheKey(url){
+  /* DL_RESUME_V1 键 = 版本|路径@内容哈希：新模型同路径替换后
+     哈希变、键变，旧条目自然失效回源，不吃旧模型 */
+  var p=url;
+  try{p=new URL(url,location.href).pathname}catch(e){}
+  var h=modelAssetHash(url);
+  return MODEL_CACHE_VERSION+"|"+p+(h?"@"+h.hash:"");
+}
+function modelCacheLegacyKey(url){
   var p=url;
   try{p=new URL(url,location.href).pathname}catch(e){}
   return MODEL_CACHE_VERSION+"|"+p;
+}
+function modelCacheKeyHashPart(key){
+  var rest=String(key).slice(String(key).indexOf("|")+1);
+  var at=rest.lastIndexOf("@");
+  return at>=0?{path:rest.slice(0,at),hash:rest.slice(at+1)}
+             :{path:rest,hash:null};
 }
 function modelCacheValidGlb(buf,size){
   if(!buf||buf.byteLength<20)return false;
   if(size&&buf.byteLength!==size)return false;
   var b=new Uint8Array(buf,0,4);
-  return b[0]===0x67&&b[1]===0x6c&&b[2]===0x54&&b[3]===0x46; /* glTF */
+  if(!(b[0]===0x67&&b[1]===0x6c&&b[2]===0x54&&b[3]===0x46))return false;
+  /* DL_RESUME_V1 GLB 头声明长度（bytes 8-11 LE）须与实际一致，
+     截断/拼错续传在此拦截，不进 parse 不入缓存 */
+  var dv=new DataView(buf),declared=dv.getUint32(8,true);
+  if(declared&&declared!==buf.byteLength)return false;
+  return true;
 }
 function modelCacheOpen(){
+  /* DL_RESUME_V1 禁用期内短路，到期自动重试 open（可恢复） */
+  if(modelCacheDisabled())return Promise.resolve(null);
+  if(modelCacheStats.enabled===false){ /* 已到期，允许重试 */
+    modelCacheStats.enabled=null;modelCacheDBPromise=null;
+  }
   if(modelCacheDBPromise)return modelCacheDBPromise;
   modelCacheDBPromise=new Promise(function(resolve){
-    if(!window.indexedDB){modelCacheStats.enabled=false;resolve(null);return}
+    if(!window.indexedDB){modelCacheDisableTemp(60000);resolve(null);return}
     var done=false;
     var timer=setTimeout(function(){
       if(!done){done=true;modelCacheDBPromise=null;resolve(null)}
     },15000); /* 高负载下 open 可达数秒，超时只降级本次、下次重试 */
     try{
-      var req=indexedDB.open("weiyang-model-cache",1);
+      /* v2: 新增 partial store（断点续传检查点） */
+      var req=indexedDB.open("weiyang-model-cache",2);
       req.onupgradeneeded=function(){
         var db=req.result;
         if(!db.objectStoreNames.contains("meta"))
           db.createObjectStore("meta",{keyPath:"key"});
         if(!db.objectStoreNames.contains("data"))
           db.createObjectStore("data",{keyPath:"key"});
+        if(!db.objectStoreNames.contains("partial"))
+          db.createObjectStore("partial",{keyPath:"key"});
       };
       req.onsuccess=function(){
         if(done){try{req.result.close()}catch(e){}return}
         done=true;clearTimeout(timer);
-        modelCacheStats.enabled=true;
+        modelCacheStats.enabled=true;modelCacheStats.disabledUntil=0;
         resolve(req.result);
       };
       req.onerror=function(){
         if(!done){done=true;clearTimeout(timer);
-          modelCacheStats.enabled=false;resolve(null)}
+          modelCacheDisableTemp(30000);resolve(null)}
       };
       req.onblocked=function(){
         if(!done){done=true;clearTimeout(timer);
-          modelCacheStats.enabled=false;resolve(null)}
+          modelCacheDisableTemp(30000);resolve(null)}
       };
     }catch(e){
       if(!done){done=true;clearTimeout(timer);
-        modelCacheStats.enabled=false;resolve(null)}
+        modelCacheDisableTemp(30000);resolve(null)}
     }
   });
   return modelCacheDBPromise;
@@ -6762,21 +7035,47 @@ function modelCacheInit(){
     }).then(function(metas){
       var bytes=0,entries=0,stale=[];
       (metas||[]).forEach(function(m){
-        if(m.version!==MODEL_CACHE_VERSION)stale.push(m.key);
+        var kp=modelCacheKeyHashPart(m.key);
+        var exp=modelAssetHash(kp.path);
+        if(m.version!==MODEL_CACHE_VERSION
+           ||(exp&&kp.hash&&kp.hash!==exp.hash)
+           ||(exp&&!kp.hash&&m.size&&exp.size&&m.size!==exp.size))
+          stale.push(m.key); /* 旧版/旧哈希/尺寸已变：失效删除 */
         else{bytes+=m.size||0;entries++}
+        /* 旧格式同尺寸条目保留，命中时 SHA-256 验真后迁移 */
       });
       modelCacheStats.bytes=bytes;modelCacheStats.entries=entries;
       updateModelCacheUI();
-      if(!stale.length)return null;
-      return modelCacheTx(db,["meta","data"],"readwrite",function(tx){
-        stale.forEach(function(k){
-          tx.objectStore("meta").delete(k);
-          tx.objectStore("data").delete(k);
-        });
-      });
+      var jobs=[];
+      if(stale.length)jobs.push(modelCacheTx(db,["meta","data"],
+        "readwrite",function(tx){
+          stale.forEach(function(k){
+            tx.objectStore("meta").delete(k);
+            tx.objectStore("data").delete(k);
+          });
+        }));
+      /* DL_RESUME_V1 清旧版本/过期 partial，统计占用 */
+      if(db.objectStoreNames.contains("partial"))
+        jobs.push(modelCacheTx(db,["partial"],"readwrite",function(tx){
+          return modelCacheReq(tx.objectStore("partial").getAll())
+            .then(function(recs){
+              var pb=0,pe=0,now=dlNow();
+              (recs||[]).forEach(function(r){
+                var kp2=modelCacheKeyHashPart(r.key);
+                var exp2=modelAssetHash(kp2.path);
+                if(r.version!==MODEL_CACHE_VERSION
+                   ||(exp2&&kp2.hash!==exp2.hash)
+                   ||now-(r.updatedAt||0)>DL_PARTIAL_TTL_MS)
+                  tx.objectStore("partial").delete(r.key);
+                else{pb+=r.received||0;pe++}
+              });
+              modelCacheStats.partialBytes=pb;
+              modelCacheStats.partialEntries=pe;
+            });
+        }).catch(function(){}));
+      return Promise.all(jobs);
     });
   }).catch(function(){updateModelCacheUI()});
-  /* 首次交互后申请持久化，降低被浏览器逐出概率；不阻塞加载 */
   try{
     if(modelCacheInit.persistAsked)return;
     modelCacheInit.persistAsked=true;
@@ -6788,21 +7087,54 @@ function modelCacheInit(){
     document.addEventListener("pointerdown",askPersist);
   }catch(e){}
 }
+function modelCacheSha16(buf){
+  if(!(window.crypto&&crypto.subtle&&crypto.subtle.digest))
+    return Promise.resolve(null);
+  return crypto.subtle.digest("SHA-256",buf).then(function(d){
+    var b=new Uint8Array(d),hex="",i;
+    for(i=0;i<8;i++)hex+=("0"+b[i].toString(16)).slice(-2);
+    return hex;
+  }).catch(function(){return null});
+}
 function modelCacheGet(url){
-  if(modelCacheStats.enabled===false)return Promise.resolve(null);
-  var key=modelCacheKey(url);
-  /* open 慢（高负载/冷盘）时最多等 6s，超时按 miss 回源，
-     不让缓存查询吃掉 25s 尝试超时；open 本身继续在后台完成，
-     后续任务仍可命中。 */
+  /* 返回 {buf,etag,hash,size} 或 null。
+     主键（带哈希）未命中时查旧格式键：对旧缓存字节做 SHA-256
+     验真，与清单哈希吻合才迁移到新键继续用（免全量重下），
+     不吻合说明模型已替换，删旧条目回源下新版。 */
+  if(modelCacheDisabled())return Promise.resolve(null);
+  var key=modelCacheKey(url),legacy=modelCacheLegacyKey(url);
+  var exp=modelAssetHash(url);
   return Promise.race([
     new Promise(function(res){setTimeout(function(){res(null)},6000)}),
     modelCacheOpen()
   ]).then(function(db){
     if(!db)return null;
-    return Promise.race([
-      new Promise(function(res){setTimeout(function(){res(null)},8000)}),
-      modelCacheGetInner(db,url,key)
-    ]);
+    var read=function(k){
+      return Promise.race([
+        new Promise(function(res){setTimeout(function(){res(null)},8000)}),
+        modelCacheGetInner(db,url,k)
+      ]);
+    };
+    return read(key).then(function(hit){
+      if(hit||legacy===key)return hit;
+      return read(legacy).then(function(old){
+        if(!old)return null;
+        if(!exp)return old;
+        return modelCacheSha16(old.buf).then(function(sha){
+          if(sha===exp.hash
+             ||(!sha&&old.size===exp.size)){ /* 无 subtle 时尺寸兜底 */
+            modelDlStats.cacheAdopted++;
+            modelCachePut(url,old.buf,old.etag);
+            modelCacheEvictByKey(legacy);
+            return {buf:old.buf,etag:old.etag,hash:exp.hash,
+              size:old.size};
+          }
+          modelDlStats.cacheReplaced++;
+          return modelCacheEvictByKey(legacy)
+            .then(function(){return null}); /* 已换新版，回源 */
+        });
+      });
+    });
   });
 }
 function modelCacheGetInner(db,url,key){
@@ -6818,82 +7150,200 @@ function modelCacheGetInner(db,url,key){
         return modelCacheReq(tx.objectStore("data").get(key));
       });
     }).then(function(rec){
-      if(!rec||!modelCacheValidGlb(rec.buf,meta.size)){
-        if(meta)modelCacheEvict(url); /* 坏条目删掉回源 */
-        return null;
+      if(!meta)return null;
+      var exp=modelAssetHash(url);
+      var hashMismatch=exp&&meta.hash&&meta.hash!==exp.hash;
+      var sizeMismatch=exp&&meta.hash===exp.hash
+        &&exp.size&&meta.size!==exp.size;
+      if(!rec||hashMismatch||sizeMismatch
+         ||!modelCacheValidGlb(rec.buf,meta.size)){
+        /* 坏条目/旧哈希条目同步 await 删除后才回源 */
+        return modelCacheEvictByKey(key).then(function(){return null});
       }
-      /* 更新 lastAccess 供 LRU（异步，不等） */
-      meta.lastAccess=Date.now();
-      modelCacheTx(db,["meta"],"readwrite",function(tx){
-        tx.objectStore("meta").put(meta);
-      }).catch(function(){});
-      return rec.buf;
+      if(dlNow()-(meta.lastAccess||0)>3600000){
+        meta.lastAccess=dlNow();
+        modelCacheTx(db,["meta"],"readwrite",function(tx){
+          tx.objectStore("meta").put(meta);
+        }).catch(function(){});
+      }
+      return {buf:rec.buf,etag:meta.etag||null,
+        hash:meta.hash||null,size:meta.size||rec.buf.byteLength,
+        storedAt:meta.revalidatedAt||meta.storedAt||0};
     });
   }).catch(function(){return null});
 }
-function modelCacheEvict(url){
-  var key=modelCacheKey(url);
-  modelCacheOpen().then(function(db){
-    if(!db)return;
+function modelCacheEvictByKey(key){
+  return modelCacheOpen().then(function(db){
+    if(!db)return false;
     return modelCacheTx(db,["meta","data"],"readwrite",function(tx){
       tx.objectStore("meta").delete(key);
       tx.objectStore("data").delete(key);
-    });
-  }).then(function(){modelCacheInitDone=false;modelCacheInit()})
-    .catch(function(){});
+    }).then(function(){modelCacheRecount();return true});
+  }).catch(function(){return false});
 }
-function modelCachePut(url,buf){
-  if(modelCacheStats.enabled===false)return Promise.resolve(false);
-  if(!modelCacheValidGlb(buf))return Promise.resolve(false);
-  var key=modelCacheKey(url),size=buf.byteLength,now=Date.now();
-  modelCacheStats.pendingPuts++;
+function modelCacheTouchMeta(url,patch){
+  /* 复验学到新 ETag 时回填 meta，下次可直接比对 */
+  var key=modelCacheKey(url);
   return modelCacheOpen().then(function(db){
     if(!db)return false;
+    var meta=null;
     return modelCacheTx(db,["meta"],"readonly",function(tx){
-      return modelCacheReq(tx.objectStore("meta").getAll());
-    }).then(function(metas){
-      var total=0,others=[];
-      (metas||[]).forEach(function(m){
-        if(m.key===key)return;
-        if(m.version!==MODEL_CACHE_VERSION){others.push(m);return}
-        total+=m.size||0;others.push(m);
-      });
-      /* LRU：旧版本先删，其余按 lastAccess 升序淘汰到上限内 */
-      others.sort(function(a,b){
-        var av=a.version!==MODEL_CACHE_VERSION?0:1;
-        var bv=b.version!==MODEL_CACHE_VERSION?0:1;
-        return av-bv||(a.lastAccess||0)-(b.lastAccess||0);
-      });
-      var evict=[];
-      while(total+size>MODEL_CACHE_MAX_BYTES&&others.length){
-        var v=others.shift();
-        evict.push(v.key);
-        if(v.version===MODEL_CACHE_VERSION)total-=v.size||0;
-      }
-      if(total+size>MODEL_CACHE_MAX_BYTES)return false; /* 单件超上限不存 */
-      return modelCacheTx(db,["meta","data"],"readwrite",function(tx){
-        evict.forEach(function(k){
-          tx.objectStore("meta").delete(k);
-          tx.objectStore("data").delete(k);
-        });
-        tx.objectStore("data").put({key:key,buf:buf});
-        tx.objectStore("meta").put({key:key,url:url,size:size,
-          version:MODEL_CACHE_VERSION,storedAt:now,lastAccess:now});
-      }).then(function(){
-        modelCacheStats.stored++;
-        modelCacheStats.evicted+=evict.length;
-        modelCacheStats.bytes=total+size;
-        modelCacheStats.entries=others.length+1;
-        updateModelCacheUI();
-        return true;
-      });
+      return modelCacheReq(tx.objectStore("meta").get(key));
+    }).then(function(m){
+      if(!m)return false;
+      meta=m;
+      for(var k in patch)meta[k]=patch[k];
+      return modelCacheTx(db,["meta"],"readwrite",function(tx){
+        tx.objectStore("meta").put(meta);
+      }).then(function(){return true});
     });
-  }).catch(function(){
-    /* 配额满等：本会话禁用缓存，后续直连 */
-    modelCacheStats.enabled=false;
-    updateModelCacheUI();
-    return false;
-  }).then(function(r){
+  }).catch(function(){return false});
+}
+function modelCacheEvict(url){
+  /* DL_RESUME_V1 返回 Promise：调用方 await 删除落地后再重试；
+     删不掉时调用方置 _bypassCacheOnce 强制回源，双保险防毒条目 */
+  var key=modelCacheKey(url);
+  return modelCacheOpen().then(function(db){
+    if(!db)return false;
+    return modelCacheTx(db,["meta","data"],"readwrite",function(tx){
+      tx.objectStore("meta").delete(key);
+      tx.objectStore("data").delete(key);
+    }).then(function(){modelCacheRecount();return true});
+  }).catch(function(){return false});
+}
+/* ===== DL_RESUME_V1 partial 检查点（IndexedDB partial store）=====
+   值 {key,chunks:[ArrayBuffer],received,total,etag,version,updatedAt}；
+   永远不作完整模型服务，下完 parse 成功后删除。不可用时静默降级
+   为纯内存 partial（同会话续传仍有效）。 */
+function modelPartialGet(url){
+  if(modelCacheDisabled())return Promise.resolve(null);
+  var key=modelCacheKey(url);
+  return Promise.race([
+    new Promise(function(res){setTimeout(function(){res(null)},5000)}),
+    modelCacheOpen().then(function(db){
+      if(!db||!db.objectStoreNames.contains("partial"))return null;
+      return modelCacheTx(db,["partial"],"readonly",function(tx){
+        return modelCacheReq(tx.objectStore("partial").get(key));
+      });
+    })
+  ]).then(function(rec){
+    if(!rec)return null;
+    if(rec.version!==MODEL_CACHE_VERSION
+       ||dlNow()-(rec.updatedAt||0)>DL_PARTIAL_TTL_MS
+       ||!rec.chunks||!rec.received){
+      modelPartialDelete(url);return null;
+    }
+    var chunks=[],sum=0,i;
+    for(i=0;i<rec.chunks.length;i++){
+      var u=new Uint8Array(rec.chunks[i]);
+      chunks.push(u);sum+=u.byteLength;
+    }
+    if(sum!==rec.received
+       ||(rec.total&&rec.received>rec.total)){
+      modelPartialDelete(url);return null; /* 检查点损坏，弃用 */
+    }
+    return {chunks:chunks,received:rec.received,total:rec.total||0,
+      etag:rec.etag||null,checkpointBytes:rec.received,
+      checkpointAt:rec.updatedAt||0};
+  }).catch(function(){return null});
+}
+var modelPartialPutChain=Promise.resolve();
+function modelPartialPut(url,snap){
+  if(modelCacheDisabled())return Promise.resolve(false);
+  if(snap.received>DL_PARTIAL_MAX_BYTES)return Promise.resolve(false);
+  var key=modelCacheKey(url);
+  var run=function(){
+    return modelCacheOpen().then(function(db){
+      if(!db||!db.objectStoreNames.contains("partial"))return false;
+      var bufs=snap.chunks.map(function(u){
+        return u.buffer.slice(u.byteOffset,u.byteOffset+u.byteLength);
+      });
+      return modelCacheTx(db,["partial"],"readwrite",function(tx){
+        tx.objectStore("partial").put({key:key,chunks:bufs,
+          received:snap.received,total:snap.total||0,
+          etag:snap.etag||null,version:MODEL_CACHE_VERSION,
+          updatedAt:dlNow()});
+      }).then(function(){return true});
+    }).catch(function(){return false});
+  };
+  /* 串行写，防后写旧检查点覆盖新检查点 */
+  modelPartialPutChain=modelPartialPutChain.then(run,run);
+  return modelPartialPutChain;
+}
+function modelPartialDelete(url){
+  var key=modelCacheKey(url);
+  return modelCacheOpen().then(function(db){
+    if(!db||!db.objectStoreNames.contains("partial"))return false;
+    return modelCacheTx(db,["partial"],"readwrite",function(tx){
+      tx.objectStore("partial").delete(key);
+    }).then(function(){return true});
+  }).catch(function(){return false});
+}
+var modelCachePutChain=Promise.resolve();
+function modelCachePut(url,buf,etag){
+  /* DL_RESUME_V1 put 串行化 + 待写上限；配额错只禁 put 60s，
+     不再连带禁用 get（缓存可恢复） */
+  if(modelCacheDisabled())return Promise.resolve(false);
+  if(dlNow()<(modelCacheStats.putDisabledUntil||0))
+    return Promise.resolve(false);
+  if(!modelCacheValidGlb(buf))return Promise.resolve(false);
+  if(modelCacheStats.pendingPuts>=6)return Promise.resolve(false);
+  var key=modelCacheKey(url),size=buf.byteLength,now=dlNow();
+  modelCacheStats.pendingPuts++;
+  var run=function(){
+    return modelCacheOpen().then(function(db){
+      if(!db)return false;
+      return modelCacheTx(db,["meta"],"readonly",function(tx){
+        return modelCacheReq(tx.objectStore("meta").getAll());
+      }).then(function(metas){
+        var total=0,others=[];
+        (metas||[]).forEach(function(m){
+          if(m.key===key)return;
+          if(m.version!==MODEL_CACHE_VERSION){others.push(m);return}
+          total+=m.size||0;others.push(m);
+        });
+        others.sort(function(a,b){
+          var av=a.version!==MODEL_CACHE_VERSION?0:1;
+          var bv=b.version!==MODEL_CACHE_VERSION?0:1;
+          return av-bv||(a.lastAccess||0)-(b.lastAccess||0);
+        });
+        var evict=[];
+        while(total+size>MODEL_CACHE_MAX_BYTES&&others.length){
+          var v=others.shift();
+          evict.push(v.key);
+          if(v.version===MODEL_CACHE_VERSION)total-=v.size||0;
+        }
+        if(total+size>MODEL_CACHE_MAX_BYTES)return false;
+        var exp=modelAssetHash(url);
+        /* 清单哈希只在尺寸吻合时记录；不吻合说明清单与线上不一致，
+           hash 置空走 ETag 复验，避免缓存永不命中 */
+        var recHash=(exp&&exp.size===size)?exp.hash:null;
+        return modelCacheTx(db,["meta","data"],"readwrite",function(tx){
+          evict.forEach(function(k){
+            tx.objectStore("meta").delete(k);
+            tx.objectStore("data").delete(k);
+          });
+          tx.objectStore("data").put({key:key,buf:buf});
+          tx.objectStore("meta").put({key:key,url:url,size:size,
+            version:MODEL_CACHE_VERSION,storedAt:now,lastAccess:now,
+            etag:etag||null,hash:recHash,revalidatedAt:now});
+        }).then(function(){
+          modelCacheStats.stored++;
+          modelCacheStats.evicted+=evict.length;
+          modelCacheStats.bytes=total+size;
+          modelCacheStats.entries=others.length+1;
+          updateModelCacheUI();
+          return true;
+        });
+      });
+    }).catch(function(){
+      modelCacheStats.putDisabledUntil=dlNow()+60000;
+      updateModelCacheUI();
+      return false;
+    });
+  };
+  modelCachePutChain=modelCachePutChain.then(run,run);
+  return modelCachePutChain.then(function(r){
     modelCacheStats.pendingPuts--;
     if(modelCacheStats.pendingPuts===0)modelCacheRecount();
     return r;
@@ -6919,12 +7369,14 @@ function modelCacheClearAll(){
   return modelCacheOpen().then(function(db){
     if(!db)return 0;
     var freed=modelCacheStats.bytes;
-    return modelCacheTx(db,["meta","data"],"readwrite",function(tx){
-      tx.objectStore("meta").clear();
-      tx.objectStore("data").clear();
+    var stores=["meta","data"];
+    if(db.objectStoreNames.contains("partial"))stores.push("partial");
+    return modelCacheTx(db,stores,"readwrite",function(tx){
+      stores.forEach(function(s){tx.objectStore(s).clear()});
     }).then(function(){
       modelCacheStats.bytes=0;modelCacheStats.entries=0;
       modelCacheStats.hits=0;modelCacheStats.stored=0;
+      modelCacheStats.partialBytes=0;modelCacheStats.partialEntries=0;
       updateModelCacheUI();updateModelLoadUI();
       return freed;
     });
@@ -6934,8 +7386,8 @@ function modelCacheMB(bytes){return Math.round(bytes/1048576)}
 function updateModelCacheUI(){
   var el=$("modelCacheInfo");
   if(el){
-    el.textContent=modelCacheStats.enabled===false
-      ?"本地模型缓存不可用（浏览器存储受限），每次打开重新下载。"
+    el.textContent=modelCacheDisabled()
+      ?"本地模型缓存暂时不可用（浏览器存储受限），将自动重试；本次可能重新下载（支持断点续传）。"
       :"本地模型缓存：已存 "+modelCacheStats.entries+" 件 · "
         +modelCacheMB(modelCacheStats.bytes)+" MB（上限 "
         +modelCacheMB(MODEL_CACHE_MAX_BYTES)
@@ -6944,86 +7396,458 @@ function updateModelCacheUI(){
 }
 /* 取模型字节：缓存命中直接用；未命中下载后异步写缓存。
    下载带与尝试相同的超时 abort，迟到结果由代次守卫作废。 */
-function getModelBytes(task){
-  return modelCacheGet(task.url).then(function(buf){
-    if(buf){
-      modelCacheStats.hits++;task.fromCache=true;
-      updateModelLoadUI();
-      return buf;
-    }
-    modelCacheStats.misses++;task.fromCache=false;
-    var ctrl=(typeof AbortController!=="undefined")
-      ?new AbortController():null;
-    var timer=ctrl?setTimeout(function(){
-      try{ctrl.abort()}catch(e){}
-    },MODEL_LOAD_TIMEOUT_MS):null;
-    return fetch(task.url,ctrl?{signal:ctrl.signal}:undefined)
-      .then(function(res){
-        if(!res.ok)throw new Error("模型下载失败 HTTP "+res.status);
-        return res.arrayBuffer();
-      })
-      .then(function(buf){
-        if(timer)clearTimeout(timer);
-        if(!modelCacheValidGlb(buf))
-          throw new Error("模型数据校验失败（非 GLB）");
-        task._cacheBuf=buf; /* parse/process 成功后才写缓存，防毒条目 */
-        return buf;
-      })
-      .catch(function(e){
-        if(timer)clearTimeout(timer);
-        throw e;
+/* DL_RESUME_V1 取模型字节 v2:
+   完整缓存命中 -> 直接用；否则 partial（内存/IDB）+ Range 续传流式读。
+   ctx 为尝试级上下文 {fromCache,cacheBuf,bytesThisAttempt}，
+   不再用任务级共享字段跨尝试串扰。 */
+function getModelBytes(task,ctx){
+  ctx=ctx||{fromCache:false,cacheBuf:null,bytesThisAttempt:0};
+  var bypassCache=!!task._bypassCacheOnce;task._bypassCacheOnce=false;
+  var bypassPartial=!!task._bypassPartialOnce;task._bypassPartialOnce=false;
+  var cacheP=bypassCache?Promise.resolve(null):modelCacheGet(task.url);
+  return cacheP.then(function(hit){
+    if(hit&&hit.buf){
+      var exp=modelAssetHash(task.url);
+      /* 哈希吻合且 24h 内复验过才零网络信任；超期走 HEAD 复验，
+         兜底服务器单独换文件、索引未重打的情形 */
+      var trusted=exp&&hit.hash===exp.hash
+        &&hit.storedAt&&dlNow()-hit.storedAt<24*3600*1000;
+      var useCache=function(){
+        modelCacheStats.hits++;ctx.fromCache=true;task.fromCache=true;
+        ctx.etag=hit.etag||null;
+        task.progressReceived=hit.buf.byteLength;
+        task.progressTotal=hit.buf.byteLength;
+        if(task.partial)dlClearPartial(task);
+        updateModelLoadUI();
+        return hit.buf;
+      };
+      if(trusted)return useCache(); /* 哈希吻合，零网络信任 */
+      /* 无哈希背书：ETag/Content-Length HEAD 复验，
+         检测到新版自动删旧回源替换；复验失败用缓存 */
+      return dlRevalidateCache(task,hit).then(function(r){
+        if(r.fresh){
+          if(r.definitive)
+            modelCacheTouchMeta(task.url,
+              {etag:r.etag||hit.etag,revalidatedAt:dlNow()});
+          return useCache();
+        }
+        modelDlStats.cacheReplaced++;
+        return modelCacheEvict(task.url).then(function(){
+          return dlFetchAfterCacheMiss(task,ctx,bypassPartial);
+        });
       });
+    }
+    return dlFetchAfterCacheMiss(task,ctx,bypassPartial);
   });
+}
+function dlFetchAfterCacheMiss(task,ctx,bypassPartial){
+    modelCacheStats.misses++;ctx.fromCache=false;task.fromCache=false;
+    /* (cache miss / 已替换旧缓存) */
+    var partialP=(task.partial&&task.partial.received>0)
+      ?Promise.resolve(task.partial)
+      :(bypassPartial||task._noResume)
+        ?Promise.resolve(null):modelPartialGet(task.url);
+    return partialP.then(function(p){
+      if(p&&p.received>0){
+        task.partial=p;
+        task.progressReceived=p.received;
+        task.progressTotal=p.total||task.progressTotal||0;
+        modelDlStats.partialRestored++;
+        if(p.total&&p.received===p.total){
+          var full=dlConcatChunks(p.chunks,p.received);
+          if(modelCacheValidGlb(full)){ctx.cacheBuf=full;ctx.etag=p.etag||null;return full}
+          return dlClearPartial(task).then(function(){
+            return dlFetchStreaming(task,ctx,true);
+          });
+        }
+      }
+      return dlFetchStreaming(task,ctx,true);
+    });
+}
+/* ETag 复验：HEAD + If-None-Match，4s 封顶。
+   fresh=false 仅当确证已换版（ETag 变或 Content-Length 变）；
+   网络失败/超时/不支持 HEAD 一律 fresh=true 用缓存，不惩罚弱网。 */
+function dlRevalidateCache(task,hit){
+  modelDlStats.cacheRevalidated++;
+  var ctrl=(typeof AbortController!=="undefined")
+    ?new AbortController():null;
+  var timer=setTimeout(function(){
+    if(ctrl)try{ctrl.abort()}catch(e){}
+  },4000);
+  var opts={method:"HEAD",cache:"no-store",headers:{}};
+  if(ctrl)opts.signal=ctrl.signal;
+  if(hit.etag)opts.headers["If-None-Match"]=hit.etag;
+  var done=function(r){clearTimeout(timer);return r};
+  return fetch(task.url,opts).then(function(res){
+    var etag=null,cl=0;
+    try{etag=res.headers.get("ETag")}catch(e){}
+    try{cl=parseInt(res.headers.get("Content-Length")||"0",10)||0}catch(e){}
+    if(res.status===304)return done({fresh:true,definitive:true,etag:etag||hit.etag});
+    if(res.status===405||res.status===501||res.status>=500)
+      return done({fresh:true,etag:hit.etag});
+    if(res.status===404||res.status===410)
+      return done({fresh:true,etag:hit.etag}); /* 资源没了也先用缓存 */
+    if(hit.etag&&etag&&etag!==hit.etag)
+      return done({fresh:false,etag:etag}); /* 确证换版 */
+    if(cl>0&&hit.size&&cl!==hit.size)
+      return done({fresh:false,etag:etag}); /* 尺寸变，确证换版 */
+    return done({fresh:true,definitive:!!etag,etag:etag||hit.etag});
+  }).catch(function(){
+    return done({fresh:true,etag:hit.etag});
+  });
+}
+/* 单次 fetch（可因 206 不符/416/编码问题在本尝试内全量重发一次） */
+function dlFetchStreaming(task,ctx,allowRefetch){
+  var p=task.partial;
+  var resumeFrom=(p&&p.received>0&&!task._noResume
+    &&!modelDlRangeUnsupported)?p.received:0;
+  if(resumeFrom>0)modelDlStats.resumeRequests++;
+  var headers={};
+  if(resumeFrom>0){
+    headers["Range"]="bytes="+resumeFrom+"-";
+    /* If-Range 只带强 etag：文件换版时服务器回 200 全量 */
+    if(p.etag&&p.etag.indexOf("W/")!==0)headers["If-Range"]=p.etag;
+  }
+  var ctrl=(typeof AbortController!=="undefined")
+    ?new AbortController():null;
+  ctx.abortCtrl=ctrl;ctx.abortClass=null;
+  task._dlFetchStartedAt=dlNow();
+  var fetchOpts={headers:headers};
+  if(ctrl)fetchOpts.signal=ctrl.signal;
+  if(task._forceReload){fetchOpts.cache="reload";task._forceReload=false}
+  var fetchP;
+  try{fetchP=fetch(task.url,fetchOpts)}
+  catch(e){fetchP=Promise.reject(e)}
+  /* TTFB 判活：只判无响应，不判总时长；页面隐藏时顺延 */
+  var ttfbP=new Promise(function(_,reject){
+    var arm=function(){
+      ctx._ttfbTimer=setTimeout(function(){
+        if(typeof document!=="undefined"&&document.hidden){arm();return}
+        ctx.abortClass="ttfb";modelDlStats.ttfbTimeouts++;
+        if(ctrl)try{ctrl.abort()}catch(e){}
+        reject(dlErr("network","连接超时无响应",
+          "连接超时（无响应，可续传重试）"));
+      },DL_TTFB_MS);
+    };
+    arm();
+  });
+  return Promise.race([fetchP,ttfbP]).then(function(res){
+    if(ctx._ttfbTimer)clearTimeout(ctx._ttfbTimer);
+    return dlHandleResponse(task,ctx,res,resumeFrom,allowRefetch,ctrl);
+  }).catch(function(e){
+    if(ctx._ttfbTimer)clearTimeout(ctx._ttfbTimer);
+    if(e&&e.dlClass)throw e;
+    if(ctx.abortClass==="ttfb")
+      throw dlErr("network","连接超时无响应","连接超时（无响应，可续传重试）");
+    if(ctx.abortClass==="stall")
+      throw dlErr("network","下载停滞","下载停滞无数据（已保留进度续传）");
+    throw dlErr("network",String(e&&e.message||e),
+      "网络中断（已保留进度续传）");
+  });
+}
+function dlHandleResponse(task,ctx,res,resumeFrom,allowRefetch,ctrl){
+  var status=res.status;
+  var encoding="";
+  try{encoding=res.headers.get("Content-Encoding")||""}catch(e){}
+  var etag=null;
+  try{etag=res.headers.get("ETag")}catch(e){}
+  function discardBody(){
+    try{if(res.body&&res.body.cancel)res.body.cancel()}catch(e){}
+    if(ctrl)try{ctrl.abort()}catch(e){}
+  }
+  function refetchFull(){
+    discardBody();
+    return dlClearPartial(task).then(function(){
+      return dlFetchStreaming(task,ctx,false);
+    });
+  }
+  if(status===416){
+    var p0=task.partial;
+    if(p0&&p0.total&&p0.received===p0.total){
+      discardBody();
+      var full0=dlConcatChunks(p0.chunks,p0.received);
+      if(modelCacheValidGlb(full0)){ctx.cacheBuf=full0;return full0}
+    }
+    if(allowRefetch)return refetchFull();
+    throw dlErr("data","续传范围无效 HTTP 416","续传范围无效，已清进度重下");
+  }
+  if(status===404||status===410){
+    discardBody();
+    var e404=dlErr("resource","模型下载失败 HTTP "+status,
+      "资源缺失（HTTP "+status+"）");
+    e404.dlHttpStatus=status;throw e404;
+  }
+  if(status===408||status===429||status>=500){
+    discardBody();
+    var e5=dlErr("server","模型下载失败 HTTP "+status,
+      "服务器忙（HTTP "+status+"，可续传重试）");
+    e5.dlHttpStatus=status;e5.dlRetryAfterMs=dlParseRetryAfter(res);
+    throw e5;
+  }
+  if(status!==200&&status!==206){
+    discardBody();
+    var ex=dlErr("resource","模型下载失败 HTTP "+status,
+      "下载失败（HTTP "+status+"）");
+    ex.dlHttpStatus=status;throw ex;
+  }
+  /* 有 Content-Encoding 时 reader 字节与 Range 偏移不在同一表示，
+     禁用续传防拼错：本次若带 Range 续传则弃体全量重发 */
+  if(encoding&&encoding!=="identity"){
+    task._noResume=true;
+    if(resumeFrom>0&&allowRefetch)return refetchFull();
+    if(task.partial)task.partial=null;
+    resumeFrom=0;
+  }
+  var total=0;
+  if(status===206){
+    var cr="";
+    try{cr=res.headers.get("Content-Range")||""}catch(e){}
+    var m=cr.match(/bytes\s+(\d+)-(\d+)\/(\d+|\*)/);
+    if(!m||+m[1]!==resumeFrom){
+      if(allowRefetch)return refetchFull(); /* 起点不符，绝不拼接 */
+      discardBody();
+      throw dlErr("data","Content-Range 不符","续传响应异常，已清进度重下");
+    }
+    if(m[3]!=="*")total=+m[3];
+    if(task.partial&&task.partial.total&&total
+       &&task.partial.total!==total){
+      if(allowRefetch)return refetchFull(); /* 文件已换版 */
+      discardBody();
+      throw dlErr("data","续传总长不符","文件已更新，已清进度重下");
+    }
+    modelDlStats.resume206++;
+  }else{ /* 200 */
+    modelDlStats.full200++;
+    if(resumeFrom>0){
+      /* 服务器忽略 Range 或 If-Range 不符：丢弃 partial，
+         本响应体当全量从头读，绝不追加到 partial 后 */
+      if(!headersHadIfRange(task))modelDlRangeUnsupported=true;
+      task.partial=null;resumeFrom=0;
+      modelPartialDelete(task.url);
+    }
+  }
+  if(!total){
+    var cl=0;
+    try{cl=parseInt(res.headers.get("Content-Length")||"0",10)||0}catch(e){}
+    if(cl>0)total=(status===206)?resumeFrom+cl:cl;
+    else if(task.partial&&task.partial.total)total=task.partial.total;
+  }
+  if(!task.partial||resumeFrom===0)
+    task.partial={chunks:[],received:0,total:total,etag:etag,
+      checkpointBytes:0,checkpointAt:0};
+  if(total)task.partial.total=total;
+  if(etag){task.partial.etag=etag;ctx.etag=etag}
+  task.progressTotal=total||task.progressTotal||0;
+  task.progressReceived=task.partial.received;
+  return dlReadBody(task,ctx,res,ctrl).then(function(buf){
+    ctx.cacheBuf=buf; /* parse/process 成功后才写完整缓存 */
+    return buf;
+  });
+}
+function headersHadIfRange(task){
+  var p=task.partial;
+  return !!(p&&p.etag&&p.etag.indexOf("W/")!==0);
+}
+function dlReadBody(task,ctx,res,ctrl){
+  var reader=(res.body&&res.body.getReader)?res.body.getReader():null;
+  if(!reader){
+    /* 老浏览器兜底：整文件 + 长封顶（按总长放宽），不再 25s 必死 */
+    var capMs=task.progressTotal
+      ?Math.min(300000,Math.max(60000,
+          30000+task.progressTotal/(20*1024)*1000))
+      :180000;
+    var timer=setTimeout(function(){
+      ctx.abortClass="stall";
+      if(ctrl)try{ctrl.abort()}catch(e){}
+    },capMs);
+    return res.arrayBuffer().then(function(buf){
+      clearTimeout(timer);
+      ctx.bytesThisAttempt+=buf.byteLength;
+      task.partial={chunks:[new Uint8Array(buf)],
+        received:buf.byteLength,total:buf.byteLength,
+        etag:task.partial?task.partial.etag:null,
+        checkpointBytes:0,checkpointAt:0};
+      task.progressReceived=buf.byteLength;
+      task.progressTotal=buf.byteLength;
+      return dlFinishBytes(task,ctx);
+    }).catch(function(e){
+      clearTimeout(timer);
+      if(e&&e.dlClass)throw e;
+      throw dlErr("network",String(e&&e.message||e),
+        "网络中断（可重试）");
+    });
+  }
+  var lastChunkAt=dlNow(),winStart=dlNow(),winBytes=0,dripWindows=0;
+  function readOnce(){
+    var readP=reader.read();
+    var stallP=new Promise(function(_,reject){
+      var arm=function(){
+        ctx._stallTimer=setTimeout(function(){
+          if(typeof document!=="undefined"&&document.hidden){arm();return}
+          ctx.abortClass="stall";modelDlStats.stalls++;
+          try{reader.cancel()}catch(e){}
+          if(ctrl)try{ctrl.abort()}catch(e){}
+          reject(dlErr("network","下载停滞无数据",
+            "下载停滞无数据（已保留进度续传）"));
+        },DL_STALL_MS);
+      };
+      arm();
+    });
+    return Promise.race([readP,stallP]).then(function(r){
+      if(ctx._stallTimer)clearTimeout(ctx._stallTimer);
+      return r;
+    },function(e){
+      if(ctx._stallTimer)clearTimeout(ctx._stallTimer);
+      throw e;
+    });
+  }
+  function loop(){
+    return readOnce().then(function(r){
+      if(r.done)return dlFinishBytes(task,ctx);
+      var v=r.value; /* Uint8Array */
+      var now=dlNow(),dt=Math.max(1,now-lastChunkAt);
+      lastChunkAt=now;
+      task.partial.chunks.push(v);
+      task.partial.received+=v.byteLength;
+      ctx.bytesThisAttempt+=v.byteLength;
+      task.progressReceived=task.partial.received;
+      if(task.partial.total)task.progressTotal=task.partial.total;
+      var inst=v.byteLength/(dt/1000);
+      task._rateEwma=task._rateEwma?task._rateEwma*0.7+inst*0.3:inst;
+      modelDlNoteRate(task);
+      modelDlProgressUI();
+      dlCheckpointPartial(task,false);
+      /* 慢滴漏：滚动 10s 窗口 <8KB/s 且 ETA>3min，连续 2 窗口才断开续传；
+         正常慢速推进（如 20KB/s）永不触发 */
+      winBytes+=v.byteLength;
+      if(now-winStart>=10000){
+        var rate=winBytes/((now-winStart)/1000);
+        var remain=task.partial.total
+          ?task.partial.total-task.partial.received:0;
+        if(rate<8*1024&&remain>0&&remain/Math.max(rate,1)>180){
+          if(++dripWindows>=2){
+            ctx.abortClass="stall";
+            try{reader.cancel()}catch(e){}
+            if(ctrl)try{ctrl.abort()}catch(e){}
+            dlCheckpointPartial(task,true);
+            throw dlErr("network","下载速率过低",
+              "下载速率过低（已保留进度续传）");
+          }
+        }else dripWindows=0;
+        winStart=now;winBytes=0;
+      }
+      return loop();
+    }).catch(function(e){
+      dlCheckpointPartial(task,true); /* 中断不丢已下字节 */
+      if(e&&e.dlClass)throw e;
+      if(ctx.abortClass==="stall")
+        throw dlErr("network","下载停滞无数据",
+          "下载停滞无数据（已保留进度续传）");
+      throw dlErr("network",String(e&&e.message||e),
+        "网络中断（已保留进度续传）");
+    });
+  }
+  return loop();
+}
+function dlFinishBytes(task,ctx){
+  var p=task.partial;
+  if(p.total&&p.received<p.total){
+    dlCheckpointPartial(task,true);
+    throw dlErr("network","下载不完整 "+p.received+"/"+p.total,
+      "下载不完整（已保留进度续传）");
+  }
+  if(p.total&&p.received>p.total){
+    return dlClearPartial(task).then(function(){
+      task._forceReload=true;
+      throw dlErr("data","下载字节超长","数据异常，已清进度重下");
+    });
+  }
+  var buf=dlConcatChunks(p.chunks,p.received);
+  if(!modelCacheValidGlb(buf)){
+    return dlClearPartial(task).then(function(){
+      task._forceReload=true;
+      throw dlErr("data","模型数据校验失败（非 GLB）",
+        "数据损坏（已清进度重下）");
+    });
+  }
+  task.progressReceived=p.received;
+  task.progressTotal=p.received;
+  return buf;
 }
 window.__modelCache={stats:modelCacheStats,version:MODEL_CACHE_VERSION,
   clear:modelCacheClearAll,evict:modelCacheEvict};
 modelCacheInit(); /* 提前开库，给 open 留出脚本解析+启动时间 */
 
 function attemptModelLoad(task){
+  /* DL_RESUME_V1 无 25s 绝对超时：下载由 TTFB/停滞判活，
+     缓存查询不占下载预算，parse 单独 60s 封顶 */
   task.attempt++;
+  if(!task.firstAttemptAt)task.firstAttemptAt=dlNow();
+  modelDlStats.attempts++;
   var attemptNo=task.attempt,attemptSeq=++task.attemptSeq,settled=false;
-  var timer=setTimeout(function(){
-    if(settled)return;
-    settled=true;
-    if(!isCurrentModelAttempt(task,attemptSeq))return;
-    failModelAttempt(task,attemptNo,
-      new Error("加载超时（"+(MODEL_LOAD_TIMEOUT_MS/1000)+"s）"),attemptSeq);
-  },MODEL_LOAD_TIMEOUT_MS);
+  var ctx={fromCache:false,cacheBuf:null,bytesThisAttempt:0,
+    abortCtrl:null,abortClass:null};
+  task._attemptCtx=ctx;
+  var parseTimer=null;
+  function clearParseTimer(){if(parseTimer){clearTimeout(parseTimer);
+    parseTimer=null}}
+  function failAfterCleanup(err){
+    /* 毒缓存/坏数据：同步删净（或 bypass）后才进重试判定 */
+    var jobs=[];
+    if(ctx.fromCache){
+      task._bypassCacheOnce=true;
+      jobs.push(modelCacheEvict(task.url));
+    }else if(dlClassify(err)==="data"){
+      task._forceReload=true;
+      jobs.push(dlClearPartial(task));
+    }
+    Promise.all(jobs).catch(function(){}).then(function(){
+      failModelAttempt(task,attemptNo,err,attemptSeq,ctx);
+    });
+  }
   function onOk(gltf){
-    /* settled=本尝试已超时判负；身份/代次不符或已 done/failed
-       =过期回调。迟到成功一律丢弃并释放，不计数、不释放槽。 */
     if(settled||!isCurrentModelAttempt(task,attemptSeq)){
       disposeDiscardedGltf(gltf);
       return;
     }
-    settled=true;
-    clearTimeout(timer);
+    settled=true;clearParseTimer();
     try{processModel(task,gltf)}
     catch(e){
-      modelCacheEvict(task.url); /* 毒缓存删除，重试回源 */
-      failModelAttempt(task,attemptNo,e,attemptSeq);
+      e.dlClass="data";
+      e.dlReason="模型处理失败（"+(ctx.fromCache?"缓存":"网络")+"数据）";
+      e.dlFromCache=ctx.fromCache;
+      failAfterCleanup(e);
       return;
     }
-    if(task._cacheBuf){modelCachePut(task.url,task._cacheBuf);
-      task._cacheBuf=null}
-    succeedModel(task,attemptSeq);
+    if(ctx.cacheBuf){modelCachePut(task.url,ctx.cacheBuf,ctx.etag);
+      ctx.cacheBuf=null}
+    dlClearPartial(task); /* 完整件已到，partial 作废 */
+    task.partial=null;
+    succeedModel(task,attemptSeq,ctx);
   }
   function onErr(err){
-    if(settled)return; /* 已按超时处理，旧请求报错不重复消耗重试 */
-    settled=true;
-    clearTimeout(timer);
+    if(settled)return;
+    settled=true;clearParseTimer();
     if(!isCurrentModelAttempt(task,attemptSeq))return;
-    failModelAttempt(task,attemptNo,err,attemptSeq);
+    if(err&&!err.dlClass&&dlClassify(err)==="data"){
+      err.dlClass="data";
+      err.dlReason="模型解析失败（"+(ctx.fromCache?"缓存":"网络")+"数据）";
+      err.dlFromCache=ctx.fromCache;
+    }
+    failAfterCleanup(err);
   }
   try{
-    getModelBytes(task).then(function(buf){
-      if(settled)return; /* 已超时判负，不再浪费解析 */
-      new THREE.GLTFLoader().parse(buf,"",onOk,function(e){
-        if(!settled&&task.fromCache
-           &&isCurrentModelAttempt(task,attemptSeq))
-          modelCacheEvict(task.url); /* 毒缓存删除，重试回源 */
-        onErr(e);
-      });
+    getModelBytes(task,ctx).then(function(buf){
+      if(settled)return;
+      parseTimer=setTimeout(function(){
+        if(settled)return;
+        settled=true;
+        if(!isCurrentModelAttempt(task,attemptSeq))return;
+        var e=dlErr("parse","模型解析超时","模型解析超时（可重试）");
+        e.dlFromCache=ctx.fromCache;
+        failAfterCleanup(e);
+      },DL_PARSE_MS);
+      new THREE.GLTFLoader().parse(buf,"",onOk,onErr);
     }).catch(onErr);
   }catch(e){onErr(e)}
 }
@@ -7217,53 +8041,102 @@ function updateModelsReady(){
     modelsReady=false;
   }
 }
-function succeedModel(task,attemptSeq){
+function succeedModel(task,attemptSeq,ctx){
   if(!isCurrentModelAttempt(task,attemptSeq))return;
-  modelLoadState[task.id]="done";
-  delete modelLoadFailed[task.id];
-  if(task.initial){modelLoadInitialPending--;modelLoadSucceeded++}
-  releaseModelSlot(task);
-  invalidateModelCaches(task);
-  if(isFullTemplateKey(task.key)){
-    try{trimFullTemplateCache()}
-    catch(e){if(window.console)console.error("高模缓存淘汰失败",e)}
-  } /* 淘汰异常不得阻断就绪/刷新/队列推进 */
-  var wasReady=modelsReady;
-  updateModelsReady();
-  if(task.kind==="module"&&/^shield/.test(task.key))
-    scheduleShieldArrivalRefresh(); /* SHIELD_PLACEHOLDER_V1 占位自动换真模型 */
-  else if(modelRelevantToPreview(task))schedulePreviewRefresh();
-  /* 就绪后手动重试成功：战斗里残缺的舰体重建补齐（LOD0 不进战斗） */
-  if(wasReady&&task.initial)rebuildBattleAfterModels();
-  updateModelLoadUI();
-  pumpModelQueue();
+  /* DL_RESUME_V1 finally 推进队列：刷新/重建抛错不停摆 */
+  try{
+    modelLoadState[task.id]="done";
+    delete modelLoadFailed[task.id];
+    delete modelDlActiveTasks[task.id];
+    if(task.initial){modelLoadInitialPending--;modelLoadSucceeded++}
+    releaseModelSlot(task);
+    modelDlNoteSuccess(task,ctx);
+    invalidateModelCaches(task);
+    if(isFullTemplateKey(task.key)){
+      try{trimFullTemplateCache()}
+      catch(e){if(window.console)console.error("高模缓存淘汰失败",e)}
+    }
+    var wasReady=modelsReady;
+    updateModelsReady();
+    if(task.kind==="module"&&/^shield/.test(task.key))
+      scheduleShieldArrivalRefresh();
+    else if(modelRelevantToPreview(task))schedulePreviewRefresh();
+    if(wasReady&&task.initial)rebuildBattleAfterModels();
+  }catch(e){
+    if(window.console)console.error("succeedModel 刷新异常（队列继续）",e);
+  }finally{
+    try{updateModelLoadUI()}catch(e){}
+    pumpModelQueue();
+  }
 }
-function failModelAttempt(task,attemptNo,err,attemptSeq){
+function failModelAttempt(task,attemptNo,err,attemptSeq,ctx){
   if(!isCurrentModelAttempt(task,attemptSeq)
      ||attemptNo!==task.attempt)return;
+  ctx=ctx||task._attemptCtx||{bytesThisAttempt:0};
+  var cls=dlClassify(err);
   if(window.console)console.error("模型加载失败（第 "+attemptNo+" 次尝试）",
     task.label,task.url,err);
-  if(attemptNo<=MODEL_LOAD_RETRIES){
-    /* 重试占同一并发槽：实际在途请求数仍受限流约束
-       （超时旧请求可能短暂并行，浏览器同域连接上限兜底） */
-    setTimeout(function(){
-      if(!isCurrentModelAttempt(task,attemptSeq)
-         ||attemptNo!==task.attempt)return;
-      attemptModelLoad(task);
-    },700*attemptNo);
-    updateModelLoadUI();
+  /* DL_RESUME_V1 重试分类 + 按进展预算 */
+  var madeProgress=(ctx.bytesThisAttempt||0)>=DL_PROGRESS_MIN_BYTES;
+  if(!madeProgress&&(cls==="network"||cls==="server"))
+    task.noProgressFails=(task.noProgressFails||0)+1;
+  var retryable=false;
+  if(cls==="network"||cls==="server"){
+    retryable=attemptNo<DL_MAX_ATTEMPTS
+      &&(madeProgress
+         ||task.noProgressFails<=DL_MAX_NOPROGRESS_FAILS)
+      &&dlNow()-(task.firstAttemptAt||dlNow())<10*60*1000;
+  }else if(cls==="data"||cls==="parse"){
+    /* 缓存毒条目回源 1 次 / 网络坏数据清 partial 全量重下 1 次 */
+    if(err&&err.dlFromCache&&!task.dataRetryCacheUsed){
+      task.dataRetryCacheUsed=true;retryable=true;
+    }else if(!(err&&err.dlFromCache)&&!task.dataRetryNetUsed){
+      task.dataRetryNetUsed=true;retryable=true;
+    }
+  }
+  /* resource（404/410）不重试，立即终局并显式报因 */
+  if(cls==="network"||cls==="server")
+    modelDlDropConcurrency(cls); /* 弱网/服务端忙降并发 */
+  dlCheckpointPartial(task,true);
+  if(retryable){
+    modelDlStats.retries++;
+    var delay=dlBackoffMs(task,attemptNo,err);
+    task.failReason=dlReasonZh(err,task);task.failClass=cls;
+    /* DL_RESUME_V1 退避释放并发槽重入队，notBefore 到期再跑；
+       退避期间小件/预览舰可用槽，不再占槽 sleep */
+    try{
+      releaseModelSlot(task);
+      delete modelDlActiveTasks[task.id];
+      modelLoadState[task.id]="queued";
+      task.notBefore=dlNow()+delay;
+      task.priority=modelTaskPriority(task.kind,task.key);
+      if(modelLoadQueue.indexOf(task)<0)modelLoadQueue.push(task);
+    }finally{
+      try{updateModelLoadUI()}catch(e){}
+      pumpModelQueue(); /* 立即把槽给别的任务 + 排唤醒 */
+    }
     return;
   }
-  modelLoadState[task.id]="failed";
-  modelLoadFailed[task.id]=task;
-  if(task.initial)modelLoadInitialPending--;
-  releaseModelSlot(task);
-  updateModelsReady();
-  if(task.kind==="module"&&/^shield/.test(task.key))
-    scheduleShieldArrivalRefresh(); /* SHIELD_PLACEHOLDER_V1 占位转失败态 */
-  else if(modelRelevantToPreview(task))schedulePreviewRefresh();
-  updateModelLoadUI();
-  pumpModelQueue();
+  /* 终局失败：保留 partial 供逐件续传重试，finally 推进队列 */
+  try{
+    modelDlStats.finalFails++;
+    task.failReason=dlReasonZh(err,task);
+    task.failClass=cls;task.failAt=dlNow();
+    modelLoadState[task.id]="failed";
+    modelLoadFailed[task.id]=task;
+    delete modelDlActiveTasks[task.id];
+    if(task.initial)modelLoadInitialPending--;
+    releaseModelSlot(task);
+    updateModelsReady();
+    if(task.kind==="module"&&/^shield/.test(task.key))
+      scheduleShieldArrivalRefresh();
+    else if(modelRelevantToPreview(task))schedulePreviewRefresh();
+  }catch(e){
+    if(window.console)console.error("failModelAttempt 刷新异常（队列继续）",e);
+  }finally{
+    try{updateModelLoadUI()}catch(e){}
+    pumpModelQueue();
+  }
 }
 /* 高模模板淘汰：删模板 + dispose 几何/纹理/材质（按 uuid 去重，
    模板内共享件只释放一次）+ 清该键贴合缓存（装甲采样器含整舰
@@ -7339,7 +8212,7 @@ function ensureFullPreview(hull){
   var key=fullTemplateKey(hull);
   modelLoadQueue=modelLoadQueue.filter(function(t){
     if(t.kind==="hull"&&isFullTemplateKey(t.key)&&t.key!==key){
-      delete modelLoadState[t.id]; /* 作废排队高模，再点开重新入队 */
+      delete modelLoadState[t.id]; /* 作废排队高模（partial 已检查点） */
       if(modelLoadCurrent[t.id]===t)delete modelLoadCurrent[t.id];
       return false;
     }
@@ -7349,14 +8222,41 @@ function ensureFullPreview(hull){
   fullTemplateUse[key]=++fullTemplateUseSeq;
   if(templates3D[key])return;
   var st=modelLoadState["hull:"+key];
-  if(st==="queued"||st==="loading"||st==="failed")return;
-  /* failed 不自动重拉，等用户点失败条重试，避免反复失败刷请求 */
+  if(st==="queued"||st==="loading"){pumpModelQueue();return}
+  if(st==="failed"){
+    if(!window.THREE||!THREE.GLTFLoader)return;
+    /* DL_RESUME_V1 高模失败点开自动重拉（续传 partial）；
+       3s 内重复触发不刷请求 */
+    var ft=modelLoadFailed["hull:"+key];
+    if(ft&&dlNow()-(ft.failAt||0)<3000)return;
+    retrySingleModel("hull:"+key);
+    return;
+  }
   if(!window.THREE||!THREE.GLTFLoader)return;
   enqueueModel("hull",key,MODEL_FULL_FILES[hull],false,false);
   prioritizePreviewModels();
   pumpModelQueue();
 }
 function ensureIndustrialLod0(){ensureFullPreview("industrial")}
+function retrySingleModel(id){
+  /* DL_RESUME_V1 逐件续传重试：继承 partial，预算重置 */
+  var t=modelLoadFailed[id];
+  if(!t)return false;
+  delete modelLoadState[id];
+  if(isFullTemplateKey(t.key)){
+    var ed=(typeof state!=="undefined"&&state)?state.editor:null;
+    if(ed&&fullTemplateKey(ed.hull)===t.key)
+      fullTemplateUse[t.key]=++fullTemplateUseSeq;
+  }
+  var nt=enqueueModel(t.kind,t.key,t.url,t.initial,false);
+  if(!nt)return false;
+  nt.notBefore=0;
+  updateModelsReady();
+  prioritizePreviewModels();
+  pumpModelQueue();
+  updateModelLoadUI();
+  return true;
+}
 function retryFailedModels(){
   var ids=Object.keys(modelLoadFailed);
   if(!ids.length)return;
@@ -7368,9 +8268,10 @@ function retryFailedModels(){
       if(ed&&fullTemplateKey(ed.hull)===t.key)
         fullTemplateUse[t.key]=++fullTemplateUseSeq;
     }
-    enqueueModel(t.kind,t.key,t.url,t.initial,false);
+    var nt=enqueueModel(t.kind,t.key,t.url,t.initial,false);
+    /* DL_RESUME_V1 全部重试错峰入队，不首波惊群 */
+    if(nt)nt.notBefore=dlNow()+Math.floor(Math.random()*2000);
   });
-  /* 初始模型重试期间 modelsReady 回落，战斗模板不缓存残缺版 */
   updateModelsReady();
   prioritizePreviewModels();
   pumpModelQueue();
@@ -7387,8 +8288,6 @@ function updateModelLoadUI(){
   var pctEl=$("p3dLoadPct");
   if(pctEl)pctEl.textContent=pct+"%";
   var ed=(typeof state!=="undefined"&&state)?state.editor:null;
-  /* 遮罩只挡当前预览舰未到场时；舰体一到立即露出预览，
-     其余模型进度改走底部状态条，不再全有全无挡全屏 */
   var previewMissing=!!(ed&&!templates3D[ed.hull]
     &&modelLoadState["hull:"+ed.hull]!=="failed");
   var overlay=$("p3dLoading");
@@ -7402,6 +8301,21 @@ function updateModelLoadUI(){
   if(modelLoadInitialPending>0)
     parts.push("模型加载 "+modelLoadSucceeded+"/"+modelLoadInitialTotal
       +"（"+pct+"%）");
+  /* DL_RESUME_V1 当前任务字节进度/速率/ETA（至多列 3 件） */
+  var actIds=Object.keys(modelDlActiveTasks),shown=0;
+  for(var i=0;i<actIds.length&&shown<3;i++){
+    var t=modelDlActiveTasks[actIds[i]];
+    if(!t||!t.progressReceived)continue;
+    var seg=t.label+" "+dlFmtMB(t.progressReceived)
+      +(t.progressTotal?"/"+dlFmtMB(t.progressTotal):"");
+    if(t._rateEwma)seg+=" · "+dlFmtRate(t._rateEwma);
+    if(t.progressTotal&&t._rateEwma>0
+       &&t.progressTotal>t.progressReceived)
+      seg+=" · "+dlFmtEta((t.progressTotal-t.progressReceived)
+        /t._rateEwma);
+    if(dlPartialReceived(t)>0&&t.attempt>1)seg+="（断点续传）";
+    parts.push(seg);shown++;
+  }
   var fullLoading=Object.keys(MODEL_FULL_FILES).map(fullTemplateKey)
     .filter(function(k){
       var st=modelLoadState["hull:"+k];
@@ -7410,19 +8324,40 @@ function updateModelLoadUI(){
     .map(function(k){return modelTaskLabel("hull",k)});
   if(fullLoading.length)
     parts.push(fullLoading.join("、")+"加载中，预览暂用 lite");
+  if(typeof navigator!=="undefined"&&navigator.onLine===false)
+    parts.push("已离线，恢复网络后自动续传");
+  else if(loading&&modelDlConcurrency<MODEL_LOAD_CONCURRENCY)
+    parts.push("网络较慢，已优先下载当前舰船，其余后台补齐（并发 "
+      +modelDlConcurrency+"）");
   if(modelCacheStats.hits>0||modelCacheStats.bytes>0)
     parts.push("本地缓存命中 "+modelCacheStats.hits+" 件 · 已缓存 "
       +modelCacheMB(modelCacheStats.bytes)+" MB");
-  if(failed.length)
-    parts.push("加载失败 "+failed.length+" 个："
-      +failed.map(function(t){return t.label}).join("、")
-      +"（已重试 "+MODEL_LOAD_RETRIES+" 次，相关舰船暂用占位/缺挂件）");
   bar.hidden=false;
-  bar.innerHTML="<span>"+esc(parts.join(" · "))+"</span>"
-    +(failed.length
-      ?'<button type="button" id="modelRetryBtn">重试失败模型</button>':"");
+  var html="<span>"+esc(parts.join(" · "))+"</span>";
+  /* DL_RESUME_V1 失败逐件原因 + 已下字节 + 逐件续传重试 */
+  if(failed.length){
+    html+='<span>加载失败 '+failed.length+' 个：</span>';
+    failed.forEach(function(t){
+      var got=dlPartialReceived(t);
+      html+='<span>'+esc(t.label)+" — "
+        +esc(t.failReason||"加载失败")
+        +(got>0?"（已下 "+esc(dlFmtMB(got))
+          +(t.progressTotal?"/"+esc(dlFmtMB(t.progressTotal)):"")
+          +"）":"")
+        +' <button type="button" data-model-retry="'+esc(t.id)+'">'
+        +(got>0?"续传重试":"重试")+"</button></span>";
+    });
+    html+='<button type="button" id="modelRetryBtn">全部重试</button>';
+  }
+  bar.innerHTML=html;
   var btn=$("modelRetryBtn");
   if(btn)btn.onclick=retryFailedModels;
+  var btns=bar.querySelectorAll("[data-model-retry]");
+  for(var j=0;j<btns.length;j++){
+    (function(b){
+      b.onclick=function(){retrySingleModel(b.getAttribute("data-model-retry"))};
+    })(btns[j]);
+  }
 }
 function loadModels3D(){
   if(modelLoadStarted)return;
